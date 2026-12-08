@@ -49,6 +49,55 @@ layers:
   - NUMBER
   - {t: '$$mdi:keyboard-space$$', h: Fn}
   - Ctrl
+  CAPS:
+  - {t: '$$mdi:transfer$$', type: trans}
+  - Sft+Q
+  - Sft+W
+  - Sft+E
+  - Sft+R
+  - Sft+T
+  - {t: '$$mdi:transfer$$', type: trans}
+  - Sft+Y
+  - Sft+U
+  - Sft+I
+  - Sft+O
+  - Sft+P
+  - {t: Esc, h: exit caps}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: Sft+A, h: '$$mdi:microsoft-windows$$'}
+  - {t: Sft+S, h: Alt}
+  - {t: Sft+D, h: '$$mdi:arrow-up-bold$$'}
+  - {t: Sft+F, h: Ctrl}
+  - Sft+G
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: '$$mdi:keyboard-return$$', h: exit caps}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - Sft+H
+  - {t: Sft+J, h: Ctrl}
+  - {t: Sft+K, h: RSHFT}
+  - {t: Sft+L, h: Alt}
+  - {t: ;, h: '$$mdi:microsoft-windows$$', s: ':'}
+  - {t: '''', h: exit caps}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - Sft+Z
+  - Sft+X
+  - Sft+C
+  - Sft+V
+  - Sft+B
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - Sft+N
+  - Sft+M
+  - {t: ',', h: exit caps}
+  - {t: ., h: exit caps}
+  - {t: /, h: exit caps}
+  - {t: '$$mdi:keyboard-return$$', h: exit caps}
+  - {t: '$$mdi:keyboard-space$$', h: exit caps}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: '$$mdi:transfer$$', type: trans}
+  - {t: '$$mdi:keyboard-space$$', h: Fn / exit caps}
+  - {t: '$$mdi:transfer$$', type: trans}
   NUMBER:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '1', s: '!'}
@@ -63,7 +112,7 @@ layers:
   - {t: '9', s: (}
   - {t: '0', s: )}
   - INS
-  - BT CLR ALL
+  - {t: '$$mdi:bluetooth-off$$', h: 'hold: clear all'}
   - {h: '1', s: '$$mdi:bluetooth-connect$$'}
   - {h: '2', s: '$$mdi:bluetooth-connect$$'}
   - {h: '3', s: '$$mdi:bluetooth-connect$$'}
@@ -113,7 +162,7 @@ layers:
   - )
   - {t: '$$mdi:backspace$$', type: backspace}
   - {t: '$$mdi:transfer$$', type: trans}
-  - $$mdi:bluetooth-off$$
+  - {t: '$$mdi:bluetooth-off$$', h: 'hold: clear'}
   - $$mdi:mouse-left-click-outline$$
   - $$mdi:mouse-scroll-wheel$$
   - $$mdi:mouse-right-click-outline$$
@@ -148,7 +197,7 @@ layers:
   - {t: '$$mdi:keyboard-return$$', type: enter}
   - $$mdi:mouse-right-click-outline$$
   Fn:
-  - '&studio_unlock'
+  - {t: '$$mdi:transfer$$', type: trans}
   - F1
   - $$mdi:rename-box$$
   - F3
@@ -196,112 +245,66 @@ layers:
   - {t: '$$mdi:transfer$$', type: trans}
   - {t: '$$mdi:keyboard-space$$', type: held alternate}
   - {t: '$$mdi:transfer$$', type: trans}
-  CAPS:
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
-  - {t: '$$mdi:transfer$$', type: trans}
 combos:
 - p: [30, 31]
   k: $$mdi:content-copy$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [31, 32]
   k: $$mdi:content-paste$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [30, 32]
   k: $$mdi:content-cut$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [29, 30]
   k: $$mdi:undo$$
-  l: [Rizvi]
-- p: [11, 12]
-  k: $$mdi:backspace-reverse-outline$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
+- p: [29, 31]
+  k: Ctl+Y
+  l: [Rizvi, CAPS]
 - p: [2, 3]
   k: $$mdi:selection-multiple$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [17, 18]
   k: $$mdi:magnify$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [2, 4]
   k: $$mdi:file-search$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [10, 11]
   k: Ctl+P
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [1, 2]
   k: $$mdi:content-save$$
-  l: [Rizvi]
-- p: [10, 9]
+  l: [Rizvi, CAPS]
+- p: [9, 10]
   k: $$mdi:robot-happy$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [1, 3]
   k: $$mdi:select-all$$
-  l: [Rizvi]
-- p: [23, 17]
-  k: {t: '$$mdi:keyboard-return$$', type: enter}
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [0, 1]
   k: $$mdi:console$$
-  l: [Rizvi]
-- p: [13, 27]
-  k: $$mdi:keyboard-tab$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [0, 12]
   k: Alt+F4
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [39, 40]
   k: $$mdi:comment$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [40, 41]
   k: Gui+L
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
 - p: [4, 5]
   k: $$mdi:rename-box$$
-  l: [Rizvi]
+  l: [Rizvi, CAPS]
+- p: [11, 12]
+  k: $$mdi:backspace-reverse-outline$$
+  l: [Rizvi, CAPS]
+- p: [17, 23]
+  k: {t: '$$mdi:keyboard-return$$', type: enter}
+  l: [Rizvi, CAPS]
+- p: [13, 27]
+  k: $$mdi:keyboard-tab$$
+  l: [Rizvi, CAPS]
 - p: [1, 15, 29]
   k: '&soft_off'
