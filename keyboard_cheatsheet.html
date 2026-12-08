@@ -3,8 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <title>Eyelash Corne Cheat Sheet</title>
+    <!--
+      One printable landscape page. Everything below the <style> is drawn by
+      the script at the bottom from the LAYERS and COMBOS tables, so a keymap
+      change means editing one line there, not hunting through markup.
+      Keep LAYERS in step with config/eyelash_corne.keymap.
+    -->
     <style>
-      /* Force background colors and images to print */
       *,
       *::before,
       *::after {
@@ -18,20 +23,13 @@
       :root {
         --ink: #0f172a;
         --muted: #64748b;
-        --line: #cbd5e1;
+        --line: #d5dde8;
         --base: #166534;
         --num: #1d4ed8;
-        --sym: #92400e;
-        --fn: #5b21b6;
+        --sym: #b45309;
+        --fn: #6d28d9;
         --combo: #0e7490;
-        --tip: #374151;
-      }
-
-      body {
-        font-family: "Segoe UI", system-ui, Arial, sans-serif;
-        background: #fff;
-        color: var(--ink);
-        font-size: 9px;
+        --info: #475569;
       }
 
       @page {
@@ -39,1567 +37,765 @@
         margin: 0.22in;
       }
 
+      body {
+        font-family: "Segoe UI", system-ui, Arial, sans-serif;
+        color: var(--ink);
+        font-size: 8px;
+        background: #e2e8f0;
+      }
+
       .page {
         width: 10.56in;
         height: 8.06in;
         overflow: hidden;
+        margin: 0.4in auto;
+        background: #fff;
+        outline: 0.22in solid #fff;
+        box-shadow: 0 0 0 0.22in #fff, 0 4px 30px 0.22in rgba(15, 23, 42, 0.15);
         display: flex;
         flex-direction: column;
+        gap: 6px;
       }
 
-      /* ── Notes card ─────────────────────────────────────── */
-      .card.notes h2 {
-        color: #64748b;
+      @media print {
+        body {
+          background: #fff;
+        }
+        .page {
+          margin: 0;
+          outline: none;
+          box-shadow: none;
+        }
       }
 
-      .notes-lines {
-        background-image: repeating-linear-gradient(
-          to bottom,
-          transparent,
-          transparent 15px,
-          #d1d5db 15px,
-          #d1d5db 16px
-        );
-        min-height: 60px;
-      }
-
-      /* ── Header ──────────────────────────────────────────── */
-      .header {
-        display: grid;
-        grid-template-columns: 1.8fr 1fr;
-        gap: 8px;
-        margin-bottom: 5px;
-        align-items: start;
-        flex: 0 0 auto;
+      /* ── Header ───────────────────────────────────────────── */
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 5px;
+        border-bottom: 2px solid var(--ink);
       }
 
       h1 {
         font-size: 17px;
         font-weight: 800;
-        letter-spacing: 0.4px;
-        text-transform: uppercase;
-        margin-bottom: 3px;
+        letter-spacing: 0.3px;
       }
 
-      .subhead {
+      h1 small {
+        font-size: 9px;
+        font-weight: 600;
         color: var(--muted);
-        line-height: 1.3;
-        font-size: 8.5px;
-      }
-
-      /* ── Legend ──────────────────────────────────────────── */
-      .legend-box {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #f8fafc;
-        padding: 7px 10px;
-      }
-
-      .legend-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 4px 12px;
-      }
-
-      .legend-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 7.5px;
-        color: var(--ink);
-      }
-
-      .swatch {
-        width: 12px;
-        height: 12px;
-        border-radius: 3px;
-        border: 1.5px solid rgba(0, 0, 0, 0.18);
-        flex: 0 0 auto;
-      }
-
-      /* ── Layout grids ────────────────────────────────────── */
-      .body-grid {
-        display: grid;
-        grid-template-columns: 1fr 1.35in;
-        gap: 6px;
-        align-items: stretch;
-        flex: 1;
-        min-height: 0;
-      }
-
-      .main-col {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        min-height: 0;
-      }
-
-      .notes-sidebar {
-        border: 1px solid var(--line);
-        border-top: 3px solid #94a3b8;
-        border-radius: 8px;
-        background: #fff;
-        padding: 5px 7px;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .notes-sidebar h2 {
-        font-size: 9.5px;
-        font-weight: 800;
+        letter-spacing: 0.5px;
+        margin-left: 6px;
         text-transform: uppercase;
-        letter-spacing: 0.7px;
-        color: #64748b;
-        margin-bottom: 4px;
-        flex: 0 0 auto;
       }
 
-      .layout-grid {
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        font-size: 7.5px;
+        color: var(--info);
+      }
+
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .sw {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        border: 1.5px solid;
+        display: inline-block;
+      }
+
+      /* ── Cards ────────────────────────────────────────────── */
+      .layers {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 6px;
-        flex: 1;
-        min-height: 0;
-        align-items: stretch;
       }
 
-      .bottom-grid {
-        display: grid;
-        grid-template-columns: 1.6fr 1fr;
-        gap: 6px;
-        flex: 0 0 auto;
-        align-items: stretch;
-      }
-
-      /* ── Combo map keyboard ──────────────────────────────── */
-      .cmap-body {
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-      }
-      .cmap-kbd {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        flex: 0 0 auto;
-      }
-      .cmap-row {
-        display: flex;
-        gap: 2px;
-        align-items: center;
-      }
-      .cmap-gap {
-        width: 10px;
-        flex: 0 0 auto;
-      }
-      .cmap-key {
-        width: 26px;
-        height: 24px;
-        border: 1px solid #cbd5e1;
-        border-bottom: 2px solid #94a3b8;
-        background: #f8fafc;
-        border-radius: 2px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: space-evenly;
-        padding: 1px;
-        box-sizing: border-box;
-        font-family: Consolas, "Courier New", monospace;
-      }
-      .cmap-key.wide {
-        width: 36px;
-      }
-      .cmap-key.combo {
-        background: #ecfeff;
-        border-color: #0e7490;
-        border-bottom-color: #155e75;
-      }
-      .cmap-letter {
-        font-size: 7.5px;
-        font-weight: 500;
-        color: #94a3b8;
-        line-height: 1;
-      }
-      .cmap-key.combo .cmap-letter {
-        font-weight: 800;
-        color: #164e63;
-      }
-      .cmap-nums {
-        display: flex;
-        gap: 0.5px;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-      .cmap-n {
-        font-size: 5px;
-        font-weight: 900;
-        color: #0891b2;
-        line-height: 1;
-        display: inline-block;
-        border-radius: 999px;
-        padding: 0 2px;
-      }
-      .cmap-legend {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 2px 6px;
-        border-left: 1px solid #e2e8f0;
-        padding-left: 10px;
-        flex: 1;
-        align-content: start;
-      }
-      .cmap-item {
-        display: flex;
-        align-items: baseline;
-        gap: 2.5px;
-      }
-      .cmap-ln {
-        font-size: 6.5px;
-        font-weight: 900;
-        color: #0891b2;
-        flex: 0 0 auto;
-        border-radius: 999px;
-        padding: 0 3px;
-        line-height: 1.35;
-      }
-      .cmap-la {
-        font-size: 6.5px;
-        color: #334155;
-        white-space: nowrap;
-      }
-      /* Each combo index gets its own distinct color so the same number
-         on different keys can be visually traced back to one combo. */
-      .c1 {
-        background: #d32f2f;
-        color: #ffffff;
-      }
-      .c2 {
-        background: #00acc1;
-        color: #ffffff;
-      }
-      .c3 {
-        background: #ffd600;
-        color: #1a1a1a;
-      }
-      .c4 {
-        background: #5e35b1;
-        color: #ffffff;
-      }
-      .c5 {
-        background: #43a047;
-        color: #ffffff;
-      }
-      .c6 {
-        background: #f4511e;
-        color: #ffffff;
-      }
-      .c7 {
-        background: #1e88e5;
-        color: #ffffff;
-      }
-      .c8 {
-        background: #8e24aa;
-        color: #ffffff;
-      }
-      .c9 {
-        background: #c0ca33;
-        color: #1a1a1a;
-      }
-      .c10 {
-        background: #00897b;
-        color: #ffffff;
-      }
-      .c11 {
-        background: #fb8c00;
-        color: #1a1a1a;
-      }
-      .c12 {
-        background: #3949ab;
-        color: #ffffff;
-      }
-      .c13 {
-        background: #e53935;
-        color: #ffffff;
-      }
-      .c14 {
-        background: #00bfa5;
-        color: #1a1a1a;
-      }
-      .c15 {
-        background: #7cb342;
-        color: #1a1a1a;
-      }
-      .c16 {
-        background: #6d4c41;
-        color: #ffffff;
-      }
-      .c17 {
-        background: #f06292;
-        color: #1a1a1a;
-      }
-      .c18 {
-        background: #26a69a;
-        color: #ffffff;
-      }
-      .c19 {
-        background: #ff7043;
-        color: #ffffff;
-      }
-      .c20 {
-        background: #455a64;
-        color: #ffffff;
-      }
-
-      /* ── Cards ───────────────────────────────────────────── */
       .card {
         border: 1px solid var(--line);
-        border-top: 3px solid var(--line);
+        border-top: 3px solid var(--accent, var(--info));
         border-radius: 8px;
+        padding: 4px 8px 6px;
         background: #fff;
-        padding: 5px 7px;
-      }
-
-      /* Colored top accent strip per section */
-      .base.card {
-        border-top-color: var(--base);
-      }
-      .number.card {
-        border-top-color: var(--num);
-      }
-      .symbol.card {
-        border-top-color: var(--sym);
-      }
-      .fn.card {
-        border-top-color: var(--fn);
-      }
-      .combos.card {
-        border-top-color: var(--combo);
-      }
-      .tips.card,
-      .systems.card {
-        border-top-color: #94a3b8;
-      }
-
-      .card h2 {
-        font-size: 9.5px;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.7px;
       }
 
       .card-head {
         display: flex;
-        justify-content: space-between;
         align-items: baseline;
         gap: 8px;
         margin-bottom: 4px;
-        padding-bottom: 3px;
-        border-bottom: 1px solid var(--line);
+      }
+
+      .card h2 {
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: var(--accent, var(--info));
       }
 
       .card-note {
         color: var(--muted);
-        font-size: 7px;
-        white-space: nowrap;
-        font-style: italic;
-      }
-
-      .base h2,
-      .base .mini-title {
-        color: var(--base);
-      }
-      .number h2,
-      .number .mini-title {
-        color: var(--num);
-      }
-      .symbol h2,
-      .symbol .mini-title {
-        color: var(--sym);
-      }
-      .fn h2,
-      .fn .mini-title {
-        color: var(--fn);
-      }
-      .combos h2 {
-        color: var(--combo);
-      }
-      .tips h2,
-      .systems h2 {
-        color: var(--tip);
-      }
-
-      /* Layer cards stretch and distribute space evenly */
-      .base.card,
-      .number.card,
-      .symbol.card,
-      .fn.card {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
-
-      .split {
-        display: grid;
-        gap: 2px;
-      }
-
-      .row {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-      }
-
-      .gap {
-        width: 6px;
-        flex: 0 0 auto;
-      }
-
-      /* Base key — white with a thicker bottom edge for keycap depth */
-      .key {
-        width: 26px;
-        height: 24px;
-        border: 1.5px solid #b0bccb;
-        border-bottom: 3px solid #8a99ab;
-        border-radius: 4px;
-        background: #ffffff;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        text-align: center;
-        line-height: 1.05;
-        padding: 1px;
         font-size: 7.5px;
-        font-weight: 700;
+      }
+
+      .card-note b {
         color: var(--ink);
       }
 
-      .key.wide {
-        width: 33px;
+      .base {
+        --accent: var(--base);
       }
-      .key.thumb {
-        width: 37px;
+      .num {
+        --accent: var(--num);
       }
-      .key.iso {
-        width: 22px;
+      .sym {
+        --accent: var(--sym);
+      }
+      .fn {
+        --accent: var(--fn);
+      }
+      .combos {
+        --accent: var(--combo);
       }
 
-      /* Joystick — purple pill */
-      .key.joy {
-        width: 22px;
-        height: 22px;
+      /* ── Layer boards ─────────────────────────────────────── */
+      .board {
+        position: relative;
+        margin: 0 auto;
+      }
+
+      .k {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        line-height: 1;
+        gap: 1px;
+        padding: 1px;
+        background: #fff;
+        border: 1.25px solid #b6c2d1;
+        border-bottom-width: 2.5px;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .k .t {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .k .t.xl {
+        font-size: 12px;
+      }
+      .k .t.l {
+        font-size: 9.5px;
+      }
+      .k .t.m {
+        font-size: 7.5px;
+      }
+      .k .t.s {
+        font-size: 6.4px;
+        white-space: normal;
+      }
+      .k .t.xs {
+        font-size: 5.8px;
+        white-space: normal;
+        line-height: 1.05;
+      }
+
+      .k .h {
+        font-size: 5.6px;
+        font-weight: 600;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      /* home-row mod / dual role */
+      .k.mod {
+        background: #fff7e6;
+        border-color: #e0a040;
+        border-bottom-color: #b7791f;
+      }
+      .k.mod .h {
+        color: #92400e;
+      }
+
+      /* base-layer key that opens another layer */
+      .k.entry {
+        background: #eef4ff;
+        border-color: #6b9cf5;
+        border-bottom-color: #1d4ed8;
+      }
+      .k.entry .h {
+        color: #1e40af;
+      }
+
+      /* the thumb you are holding to be on this layer */
+      .k.held {
+        background: #e9f9ee;
+        border-color: #4ade80;
+        border-bottom-color: #15803d;
+        color: #14532d;
+      }
+      .k.held .h {
+        color: #15803d;
+      }
+
+      /* transparent: shows the base key, faded */
+      .k.ghost {
+        background: #f8fafc;
+        border: 1.25px dashed #cbd5e1;
+        color: #b4bfcd;
+      }
+      .k.ghost .t {
+        font-weight: 500;
+      }
+
+      .k.none {
+        background: #f8fafc;
+        border: 1.25px dashed #e2e8f0;
+      }
+
+      /* destructive / system */
+      .k.alert {
+        background: #fef2f2;
+        border-color: #f87171;
+        border-bottom-color: #b91c1c;
+        color: #7f1d1d;
+      }
+      .k.alert .h {
+        color: #b91c1c;
+      }
+
+      /* joystick */
+      .k.joy {
         border-radius: 999px;
-        background: #ede9fe;
-        border-color: #8b5cf6;
+        background: #f3efff;
+        border-color: #a78bfa;
         border-bottom-color: #6d28d9;
         color: #4c1d95;
       }
 
-      /* Homerow mod — warm amber */
-      .key.mod {
-        background: #fffbeb;
-        border-color: #d97706;
-        border-bottom-color: #b45309;
-        color: #78350f;
-      }
-
-      /* Layer entry key (in overlay layers) — green */
-      .key.layer {
-        background: #f0fdf4;
-        border-color: #22c55e;
-        border-bottom-color: #15803d;
-        color: #14532d;
-      }
-
-      /* Transparent / base passthrough — slate dashed */
-      .key.ghost {
-        background: #f8fafc;
-        border: 1.5px dashed #94a3b8;
+      /* encoder click */
+      .k.enc {
+        border-radius: 999px;
+        background: repeating-conic-gradient(#f1f5f9 0 10deg, #fff 10deg 20deg);
+        border: 1.5px solid #64748b;
         border-bottom-width: 1.5px;
-        color: #94a3b8;
-        font-weight: 500;
+        box-shadow: inset 0 0 0 3px #fff;
       }
-
-      /* System / destructive — red */
-      .key.alert {
-        background: #fef2f2;
-        border-color: #ef4444;
-        border-bottom-color: #b91c1c;
-        color: #7f1d1d;
-      }
-
-      /* Layer activation key (base layer) — blue */
-      .key.entry {
-        background: #eff6ff;
-        border-color: #3b82f6;
-        border-bottom-color: #1d4ed8;
-        color: #1e3a8a;
-      }
-
-      /* ── Key label text ──────────────────────────────────── */
-      .tap {
-        font-size: 7.5px;
-      }
-
-      .tap.mouse-icon {
-        font-size: 9px;
-        line-height: 1;
-      }
-
-      .hold {
-        font-size: 5.8px;
-        font-weight: 600;
-        letter-spacing: 0.1px;
-      }
-
-      /* Tinted hold labels to match key color */
-      .key.mod .hold {
-        color: #92400e;
-      }
-      .key.layer .hold {
-        color: #14532d;
-      }
-      .key.entry .hold {
-        color: #1e3a8a;
-      }
-      .key.joy .hold {
-        color: #4c1d95;
-      }
-      .key.alert .hold {
-        color: #991b1b;
-      }
-      .key.ghost .hold {
-        color: #94a3b8;
-      }
-      .key .hold {
-        color: var(--muted);
-      } /* default */
-
-      /* ── Mini info grids below each layer card ───────────── */
-      .mini-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 3px 10px;
-        margin-top: 3px;
-        padding-top: 3px;
-        border-top: 1px solid var(--line);
-      }
-
-      .mini-title {
-        font-size: 6.8px;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        margin-bottom: 2px;
-        font-weight: 800;
-      }
-
-      .line-list {
-        display: grid;
-        gap: 2px;
-      }
-
-      .line-item {
-        display: flex;
-        gap: 5px;
-        align-items: baseline;
-        font-size: 7.5px;
-        line-height: 1.2;
-        border-bottom: 1px solid #e8eef6;
-        padding-bottom: 2px;
-      }
-
-      .tag {
-        font-family: Consolas, "Courier New", monospace;
-        font-weight: 700;
-        background: #f1f5f9;
-        border: 1px solid var(--line);
-        border-radius: 3px;
-        padding: 0 4px;
-        white-space: nowrap;
+      .k.enc .h {
         color: #334155;
       }
 
-      /* ── Combos table ────────────────────────────────────── */
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 7.5px;
+      .turn {
+        position: absolute;
+        font-size: 6.6px;
+        line-height: 1.35;
+        color: #334155;
+        white-space: nowrap;
+      }
+      .turn b {
+        font-size: 6px;
+        letter-spacing: 0.6px;
+        color: var(--muted);
+        text-transform: uppercase;
+        display: block;
       }
 
-      th,
-      td {
-        border: 1px solid #e2e8f0;
-        padding: 2.5px 4px;
-        text-align: left;
-        vertical-align: top;
+      /* ── Bottom row ───────────────────────────────────────── */
+      .bottom {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px;
+        flex: 1;
+        min-height: 0;
       }
 
-      th {
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-height: 0;
+      }
+
+      .col > .grow {
+        flex: 1;
+      }
+
+      /* combo map */
+      .cmap {
+        position: relative;
+      }
+      .cmap svg {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+      .cmap path {
+        fill: none;
+        stroke: var(--combo);
+        stroke-width: 1.3;
+        stroke-linejoin: round;
+      }
+      .cmap path.fast {
+        stroke: #134e4a;
+        stroke-width: 1.6;
+      }
+
+      .ck {
+        position: absolute;
+        border: 1.25px solid #dbe3ec;
+        border-bottom-width: 2.5px;
+        border-radius: 4px;
+        background: #fbfcfd;
+        color: #a3afbf;
+        font-size: 10px;
+        font-weight: 600;
+        text-align: center;
+        padding-top: 4px;
+      }
+      .ck.on {
+        color: var(--ink);
+        font-weight: 800;
+        background: #fff;
+        border-color: #7fb5c4;
+        border-bottom-color: var(--combo);
+      }
+
+      .dot {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 99px;
+        background: #dc2626;
+      }
+
+      .pill {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        font-size: 6.8px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 2px 4px 2.5px;
+        border-radius: 99px;
+        background: #fff;
+        border: 1.25px solid var(--combo);
+        color: #0b5566;
+        white-space: nowrap;
+        z-index: 2;
+      }
+      .pill.fast {
+        background: #134e4a;
+        border-color: #134e4a;
+        color: #fff;
+      }
+
+      .cmap-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 12px;
+        margin-top: 4px;
+        padding-top: 4px;
+        border-top: 1px solid var(--line);
+        font-size: 7.2px;
+        color: var(--info);
+      }
+      .cmap-legend .pill {
+        position: static;
+        transform: none;
+        display: inline-block;
+        margin-right: 3px;
+      }
+      .cmap-legend .dot {
+        position: static;
+        display: inline-block;
+        margin-right: 3px;
+        vertical-align: -0.5px;
+      }
+
+      /* info lists */
+      .rows {
+        display: grid;
+        gap: 3px;
+      }
+      .r {
+        display: grid;
+        grid-template-columns: 62px 1fr;
+        gap: 6px;
+        align-items: baseline;
+        font-size: 7.8px;
+        line-height: 1.3;
+        padding-bottom: 3px;
+        border-bottom: 1px solid #eef2f7;
+      }
+      .r:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      .r > b:first-child {
         font-size: 7px;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #f1f5f9;
-        font-weight: 700;
-        color: var(--tip);
+        color: var(--muted);
       }
-
-      .mono {
+      kbd {
         font-family: Consolas, "Courier New", monospace;
+        font-size: 7.2px;
         font-weight: 700;
+        padding: 0 3px;
+        border: 1px solid #cbd5e1;
+        border-bottom-width: 1.5px;
+        border-radius: 3px;
+        background: #f8fafc;
+        white-space: nowrap;
+      }
+      .tipbox {
+        margin-top: 2px;
+        padding: 4px 6px;
+        border-radius: 5px;
+        background: #f0fdfa;
+        border: 1px solid #99d5d0;
+        font-size: 7.6px;
+        line-height: 1.35;
+        color: #134e4a;
       }
     </style>
   </head>
   <body>
     <div class="page">
-      <div class="header">
-        <div>
-          <h1>Eyelash Corne Reference</h1>
-          <div class="subhead">
-            Built for your current optimized keymap. Visual position maps for
-            the four main layers — easier to recover muscle memory on blank
-            keycaps. The transparent CAPS display overlay is noted below.
-          </div>
+      <header>
+        <h1>Eyelash Corne <small>keymap reference</small></h1>
+        <div class="legend">
+          <span><i class="sw" style="background: #fff7e6; border-color: #e0a040"></i>home-row mod (hold)</span>
+          <span><i class="sw" style="background: #eef4ff; border-color: #6b9cf5"></i>layer key</span>
+          <span><i class="sw" style="background: #e9f9ee; border-color: #4ade80"></i>held to be here</span>
+          <span><i class="sw" style="background: #f8fafc; border: 1.25px dashed #cbd5e1"></i>same as Base</span>
+          <span><i class="sw" style="background: #f3efff; border-color: #a78bfa; border-radius: 99px"></i>joystick</span>
+          <span><i class="sw" style="border-color: #64748b; border-radius: 99px"></i>encoder</span>
+          <span><i class="sw" style="background: #fef2f2; border-color: #f87171"></i>system / careful</span>
         </div>
-        <div class="legend-box">
-          <div class="legend-grid">
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="background: #eff6ff; border-color: #3b82f6"
-              ></span>
-              layer activation key (base layer)
+      </header>
+
+      <section class="layers">
+        <div class="card base">
+          <div class="card-head"><h2>Base</h2><span class="card-note">default layer</span></div>
+          <div class="board" data-layer="base"></div>
+        </div>
+        <div class="card num">
+          <div class="card-head"><h2>Number</h2><span class="card-note">hold <b>Num</b> (right inner thumb)</span></div>
+          <div class="board" data-layer="num"></div>
+        </div>
+        <div class="card sym">
+          <div class="card-head"><h2>Symbol</h2><span class="card-note">hold <b>Sym</b> (left inner thumb)</span></div>
+          <div class="board" data-layer="sym"></div>
+        </div>
+        <div class="card fn">
+          <div class="card-head"><h2>Fn</h2><span class="card-note">hold <b>Bksp</b> or right <b>Space</b></span></div>
+          <div class="board" data-layer="fn"></div>
+        </div>
+      </section>
+
+      <section class="bottom">
+        <div class="col">
+          <div class="card combos">
+            <div class="card-head">
+              <h2>Combos</h2>
+              <span class="card-note">press the keys together · Base and CAPS layers</span>
             </div>
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="background: #f0fdf4; border-color: #22c55e"
-              ></span>
-              held entry key (current layer)
+            <div class="cmap" id="cmap"></div>
+            <div class="cmap-legend">
+              <span><span class="pill">Copy</span>needs a short pause after typing</span>
+              <span><span class="pill fast">Enter</span>works mid-typing</span>
+              <span><span class="dot"></span>Q + S + Z, hold 2 s: soft off (any layer)</span>
             </div>
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="background: #fffbeb; border-color: #d97706"
-              ></span>
-              dual-role / homerow mod
-            </div>
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="
-                  background: #f8fafc;
-                  border-style: dashed;
-                  border-color: #94a3b8;
-                "
-              ></span>
-              transparent: same as base
-            </div>
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="background: #ede9fe; border-color: #8b5cf6"
-              ></span>
-              joystick / pointer
-            </div>
-            <div class="legend-item">
-              <span
-                class="swatch"
-                style="background: #fef2f2; border-color: #ef4444"
-              ></span>
-              system / destructive action
+            <div class="tipbox">
+              <b>Add a modifier:</b> hold a home-row mod on the other hand, then hit the combo.
+              Hold <kbd>D</kbd> + <kbd>O</kbd><kbd>P</kbd> = Ctrl+Shift+P (command palette).
             </div>
           </div>
+          <div class="card grow">
+            <div class="card-head"><h2>CAPS mode</h2></div>
+            <div class="rows">
+              <div class="r"><b>On</b><span>double-tap left <kbd>Shift</kbd>: letters type in capitals; Num, Sym and Fn still work</span></div>
+              <div class="r"><b>Off</b><span><kbd>Space</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> <kbd>'</kbd> type the key and leave CAPS, or double-tap <kbd>Shift</kbd> again</span></div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="body-grid">
-        <div class="main-col">
-          <div class="layout-grid">
-            <div class="card base">
-              <div class="card-head">
-                <h2>Layer 0 Base</h2>
-                <div class="card-note">default typing layer</div>
-              </div>
-              <div class="split">
-                <div class="row">
-                  <div class="key wide">
-                    <div class="tap">TAB</div>
-                    <div class="hold">2x Alt+Tab</div>
-                  </div>
-                  <div class="key"><div class="tap">Q</div></div>
-                  <div class="key"><div class="tap">W</div></div>
-                  <div class="key"><div class="tap">E</div></div>
-                  <div class="key"><div class="tap">R</div></div>
-                  <div class="key"><div class="tap">T</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key joy"><div class="tap">UP</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">Y</div></div>
-                  <div class="key"><div class="tap">U</div></div>
-                  <div class="key"><div class="tap">I</div></div>
-                  <div class="key"><div class="tap">O</div></div>
-                  <div class="key"><div class="tap">P</div></div>
-                  <div class="key wide"><div class="tap">ESC</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide mod">
-                    <div class="tap">SHIFT</div>
-                    <div class="hold">2x CAPS WORD</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">A</div>
-                    <div class="hold">GUI</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">S</div>
-                    <div class="hold">ALT</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">D</div>
-                    <div class="hold">SHIFT</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">F</div>
-                    <div class="hold">CTRL</div>
-                  </div>
-                  <div class="key"><div class="tap">G</div></div>
-                  <div class="key joy"><div class="tap">LEFT</div></div>
-                  <div class="key joy"><div class="tap">ENT</div></div>
-                  <div class="key joy"><div class="tap">RIGHT</div></div>
-                  <div class="key"><div class="tap">H</div></div>
-                  <div class="key mod">
-                    <div class="tap">J</div>
-                    <div class="hold">CTRL</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">K</div>
-                    <div class="hold">SHIFT</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">L</div>
-                    <div class="hold">ALT</div>
-                  </div>
-                  <div class="key mod">
-                    <div class="tap">;</div>
-                    <div class="hold">GUI</div>
-                  </div>
-                  <div class="key wide"><div class="tap">'</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide"><div class="tap">GUI</div></div>
-                  <div class="key"><div class="tap">Z</div></div>
-                  <div class="key"><div class="tap">X</div></div>
-                  <div class="key"><div class="tap">C</div></div>
-                  <div class="key"><div class="tap">V</div></div>
-                  <div class="key"><div class="tap">B</div></div>
-                  <div class="key iso" style="width: 22px">
-                    <div class="tap">MCLK</div>
-                  </div>
-                  <div class="key joy"><div class="tap">DOWN</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">N</div></div>
-                  <div class="key"><div class="tap">M</div></div>
-                  <div class="key"><div class="tap">,</div></div>
-                  <div class="key"><div class="tap">.</div></div>
-                  <div class="key"><div class="tap">/</div></div>
-                  <div class="key wide"><div class="tap">ENTER</div></div>
-                </div>
-                <div class="row">
-                  <div class="key thumb"><div class="tap">SPACE</div></div>
-                  <div class="key thumb entry">
-                    <div class="tap">BSPC</div>
-                    <div class="hold">ENTRY FN</div>
-                  </div>
-                  <div class="key thumb entry">
-                    <div class="tap">SYM</div>
-                    <div class="hold">ENTRY L2</div>
-                  </div>
-                  <div class="gap"></div>
-                  <div class="key thumb entry">
-                    <div class="tap">NUM</div>
-                    <div class="hold">ENTRY L1</div>
-                  </div>
-                  <div class="key thumb entry">
-                    <div class="tap">SPACE</div>
-                    <div class="hold">ENTRY FN</div>
-                  </div>
-                  <div class="key thumb"><div class="tap">RCTRL</div></div>
-                </div>
-              </div>
-              <div class="mini-grid">
-                <div>
-                  <div class="mini-title">Homerow Mods</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">A S D F</span
-                      ><span>GUI ALT SHIFT CTRL</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">J K L ;</span
-                      ><span>CTRL SHIFT ALT GUI</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">hold</span
-                      ><span>280 ms (regular mods); 200 ms (Shift)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">quick-tap</span
-                      ><span>300 ms for both regular and Shift mods</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">idle</span
-                      ><span>150 ms regular; 75 ms Shift before hold can win</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <div class="mini-title">Encoder</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">&#8635;</span><span>scroll down</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">&#8634;</span><span>scroll up</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key</span><span>middle click</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card number">
-              <div class="card-head">
-                <h2>Layer 1 Number</h2>
-                <div class="card-note">hold right inner thumb</div>
-              </div>
-              <div class="split">
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">1</div></div>
-                  <div class="key"><div class="tap">2</div></div>
-                  <div class="key"><div class="tap">3</div></div>
-                  <div class="key"><div class="tap">4</div></div>
-                  <div class="key"><div class="tap">5</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key joy"><div class="tap">MAX</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">6</div></div>
-                  <div class="key"><div class="tap">7</div></div>
-                  <div class="key"><div class="tap">8</div></div>
-                  <div class="key"><div class="tap">9</div></div>
-                  <div class="key"><div class="tap">0</div></div>
-                  <div class="key wide"><div class="tap">INS</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide alert">
-                    <div class="tap">CLR ALL</div>
-                  </div>
-                  <div class="key"><div class="tap">BT0</div></div>
-                  <div class="key"><div class="tap">BT1</div></div>
-                  <div class="key"><div class="tap">BT2</div></div>
-                  <div class="key"><div class="tap">BT3</div></div>
-                  <div class="key"><div class="tap">BT4</div></div>
-                  <div class="key joy"><div class="tap">Snp&lt;</div></div>
-                  <div class="key joy"><div class="tap">Task</div></div>
-                  <div class="key joy"><div class="tap">Snp&gt;</div></div>
-                  <div class="key"><div class="tap">LEFT</div></div>
-                  <div class="key"><div class="tap">DOWN</div></div>
-                  <div class="key"><div class="tap">UP</div></div>
-                  <div class="key"><div class="tap">RIGHT</div></div>
-                  <div class="key"><div class="tap">HOME</div></div>
-                  <div class="key wide"><div class="tap">PGUP</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">RGB OFF</div></div>
-                  <div class="key"><div class="tap">RGB ON</div></div>
-                  <div class="key"><div class="tap">HUE+</div></div>
-                  <div class="key"><div class="tap">HUE-</div></div>
-                  <div class="key"><div class="tap">FX+</div></div>
-                  <div class="key iso" style="width: 22px">
-                    <div class="tap">C+SPC</div>
-                    <div class="hold">⊞+Alt+K</div>
-                  </div>
-                  <div class="key joy"><div class="tap">MIN</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">FX-</div></div>
-                  <div class="key"><div class="tap">SPD+</div></div>
-                  <div class="key"><div class="tap">BRI+</div></div>
-                  <div class="key"><div class="tap">BRI-</div></div>
-                  <div class="key"><div class="tap">END</div></div>
-                  <div class="key wide"><div class="tap">PGDN</div></div>
-                </div>
-                <div class="row">
-                  <div class="key thumb"><div class="tap">CTRL+SPC</div></div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb"><div class="tap">ALT+TAB</div></div>
-                  <div class="gap"></div>
-                  <div class="key thumb layer">
-                    <div class="tap">ENTRY</div>
-                    <div class="hold">HOLD NUM</div>
-                  </div>
-                  <div class="key thumb"><div class="tap">DEL</div></div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                </div>
-              </div>
-              <div class="mini-grid">
-                <div>
-                  <div class="mini-title">Encoder &amp; Side Key</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">&#8635;</span><span>volume up</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">&#8634;</span><span>volume down</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key tap</span
-                      ><span>Ctrl+Space — IntelliSense</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key hold</span
-                      ><span>Win+Alt+K — mic mute</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <div class="mini-title">Fast Access</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">joystick</span
-                      ><span
-                        >max, snap left, task view, snap right, min</span
-                      >
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">right side</span
-                      ><span>arrows, home/end, pgup/pgdn</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card symbol">
-              <div class="card-head">
-                <h2>Layer 2 Symbol</h2>
-                <div class="card-note">hold left inner thumb</div>
-              </div>
-              <div class="split">
-                <div class="row">
-                  <div class="key wide alert">
-                    <div class="tap">CA+Del</div>
-                  </div>
-                  <div class="key"><div class="tap">!</div></div>
-                  <div class="key"><div class="tap">@</div></div>
-                  <div class="key"><div class="tap">#</div></div>
-                  <div class="key"><div class="tap">$</div></div>
-                  <div class="key"><div class="tap">%</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key joy"><div class="tap">PREV</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">^</div></div>
-                  <div class="key"><div class="tap">&amp;</div></div>
-                  <div class="key"><div class="tap">*</div></div>
-                  <div class="key"><div class="tap">(</div></div>
-                  <div class="key"><div class="tap">)</div></div>
-                  <div class="key wide"><div class="tap">BSPC</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key alert"><div class="tap">BT CLR</div></div>
-                  <div class="key"><div class="tap">LCLK</div></div>
-                  <div class="key"><div class="tap">MCLK</div></div>
-                  <div class="key"><div class="tap">RCLK</div></div>
-                  <div class="key"><div class="tap">Btn 4</div></div>
-                  <div class="key joy"><div class="tap">VD←</div></div>
-                  <div class="key joy">
-                    <div class="tap">PLAY</div>
-                  </div>
-                  <div class="key joy"><div class="tap">VD→</div></div>
-                  <div class="key"><div class="tap">-</div></div>
-                  <div class="key"><div class="tap">=</div></div>
-                  <div class="key"><div class="tap">[</div></div>
-                  <div class="key"><div class="tap">]</div></div>
-                  <div class="key"><div class="tap">\\</div></div>
-                  <div class="key wide"><div class="tap">`</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">USB</div></div>
-                  <div class="key"><div class="tap">BLE</div></div>
-                  <div class="key ghost"><div class="tap">none</div></div>
-                  <div class="key ghost"><div class="tap">none</div></div>
-                  <div class="key"><div class="tap">RCLK</div></div>
-                  <div class="key iso" style="width: 22px">
-                    <div class="tap">Dup↓</div>
-                  </div>
-                  <div class="key joy"><div class="tap">NEXT</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">_</div></div>
-                  <div class="key"><div class="tap">+</div></div>
-                  <div class="key"><div class="tap">{</div></div>
-                  <div class="key"><div class="tap">}</div></div>
-                  <div class="key"><div class="tap">|</div></div>
-                  <div class="key wide"><div class="tap">~</div></div>
-                </div>
-                <div class="row">
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb layer">
-                    <div class="tap">ENTRY</div>
-                    <div class="hold">HOLD SYM</div>
-                  </div>
-                  <div class="gap"></div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb"><div class="tap">ENTER</div></div>
-                  <div class="key thumb"><div class="tap">RCLK</div></div>
-                </div>
-              </div>
-              <div class="mini-grid">
-                <div>
-                  <div class="mini-title">Joystick &amp; Mouse</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">up / center / down</span
-                      ><span>media prev / play / next</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">left / right</span
-                      ><span>desktop left / desktop right</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">S D F</span
-                      ><span>left / middle / right click</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">G</span><span>mouse button 4</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <div class="mini-title">Encoder &amp; Side Key</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">&#8635;</span
-                      ><span>move line up (Alt+Up)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">&#8634;</span
-                      ><span>move line down (Alt+Down)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key</span
-                      ><span>duplicate line down (Alt+Shift+Down)</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card fn">
-              <div class="card-head">
-                <h2>Layer 3 Fn</h2>
-                <div class="card-note">hold BSPC or SPACE</div>
-              </div>
-              <div class="split">
-                <div class="row">
-                  <div class="key wide"><div class="tap">STUDIO</div></div>
-                  <div class="key"><div class="tap">F1</div></div>
-                  <div class="key"><div class="tap">F2</div></div>
-                  <div class="key"><div class="tap">F3</div></div>
-                  <div class="key"><div class="tap">F4</div></div>
-                  <div class="key"><div class="tap">F5</div></div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key joy">
-                    <div class="tap mouse-icon">🖱</div>
-                    <div class="hold">UP</div>
-                  </div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key"><div class="tap">F6</div></div>
-                  <div class="key"><div class="tap">F7</div></div>
-                  <div class="key"><div class="tap">F8</div></div>
-                  <div class="key"><div class="tap">F9</div></div>
-                  <div class="key"><div class="tap">F10</div></div>
-                  <div class="key wide"><div class="tap">F11</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">Sh+Tab</div></div>
-                  <div class="key"><div class="tap">LALT</div></div>
-                  <div class="key"><div class="tap">TAB</div></div>
-                  <div class="key"><div class="tap">Btn 4</div></div>
-                  <div class="key joy">
-                    <div class="tap mouse-icon">🖱</div>
-                    <div class="hold">LEFT</div>
-                  </div>
-                  <div class="key joy">
-                    <div class="tap">LClk</div>
-                    <div class="hold">RClk</div>
-                  </div>
-                  <div class="key joy">
-                    <div class="tap mouse-icon">🖱</div>
-                    <div class="hold">RIGHT</div>
-                  </div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">LCLK</div></div>
-                  <div class="key"><div class="tap">MCLK</div></div>
-                  <div class="key"><div class="tap">RCLK</div></div>
-                  <div class="key"><div class="tap">PRTSC</div></div>
-                  <div class="key wide"><div class="tap">F12</div></div>
-                </div>
-                <div class="row">
-                  <div class="key wide ghost"><div class="tap">base</div></div>
-                  <div class="key alert"><div class="tap">RESET</div></div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key alert"><div class="tap">BOOT</div></div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key"><div class="tap">Btn 5</div></div>
-                  <div class="key iso" style="width: 22px">
-                    <div class="tap">Close Tab</div>
-                    <div class="hold">Reopen</div>
-                  </div>
-                  <div class="key joy">
-                    <div class="tap mouse-icon">🖱</div>
-                    <div class="hold">DOWN</div>
-                  </div>
-                  <div class="gap" style="width: 22px"></div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key ghost"><div class="tap">base</div></div>
-                  <div class="key alert"><div class="tap">BOOT</div></div>
-                  <div class="key alert"><div class="tap">RESET</div></div>
-                  <div class="key"><div class="tap">SCRLK</div></div>
-                  <div class="key wide"><div class="tap">PAUSE</div></div>
-                </div>
-                <div class="row">
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb layer">
-                    <div class="tap">BSPC</div>
-                  </div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="gap"></div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                  <div class="key thumb layer">
-                    <div class="tap">SPACE</div>
-                  </div>
-                  <div class="key thumb ghost"><div class="tap">base</div></div>
-                </div>
-              </div>
-              <div class="mini-grid">
-                <div>
-                  <div class="mini-title">Encoder &amp; Side Key</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">&#8635;</span
-                      ><span>next tab (Ctrl+Tab)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">&#8634;</span
-                      ><span>prev tab (Ctrl+Shift+Tab)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key tap</span
-                      ><span>Close Tab (Ctrl+W)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">side key hold</span
-                      ><span>Reopen (Ctrl+Shift+T)</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">joy center</span
-                      ><span>tap LCLK · hold RCLK</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <div class="mini-title">Useful Systems</div>
-                  <div class="line-list">
-                    <div class="line-item">
-                      <span class="tag">TAB</span><span>ZMK Studio unlock</span>
-                    </div>
-                    <div class="line-item">
-                      <span class="tag">Z/C, ,/.</span
-                      ><span
-                        >bootloader / reset (left: Z=reset, C=boot · right:
-                        ,=boot, .=reset)</span
-                      >
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <div class="col">
+          <div class="card">
+            <div class="card-head"><h2>Home-row mods</h2></div>
+            <div class="rows">
+              <div class="r"><b>Keys</b><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> = Gui Alt Shift Ctrl, mirrored on <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><kbd>;</kbd></span></div>
+              <div class="r"><b>Use</b><span>hold one + a key on the <b>other hand</b> (or a thumb / joystick). Same hand stays letters.</span></div>
+              <div class="r"><b>Shift</b><span><kbd>D</kbd> / <kbd>K</kbd> turn into Shift once held past 160 ms; quick rolls stay letters.</span></div>
+              <div class="r"><b>Mid-word</b><span>within 150 ms of another key (Shift 75 ms) they only type letters.</span></div>
             </div>
           </div>
 
-          <div class="bottom-grid">
-            <div class="card combos">
-              <div class="card-head">
-                <h2>Combos</h2>
-                <div class="card-note">
-                  layer 0 · number color links combo to its keys
-                </div>
-              </div>
-              <div class="cmap-body">
-                <div class="cmap-kbd">
-                  <div class="cmap-row">
-                    <div class="cmap-key wide combo">
-                      <span class="cmap-letter">TAB</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c1">1</span
-                        ><span class="cmap-n c17">17</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">Q</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c1">1</span
-                        ><span class="cmap-n c2">2</span
-                        ><span class="cmap-n c3">3</span
-                        ><span class="cmap-n c16">16</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">W</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c2">2</span
-                        ><span class="cmap-n c4">4</span
-                        ><span class="cmap-n c5">5</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">E</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c3">3</span
-                        ><span class="cmap-n c4">4</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">R</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c5">5</span
-                        ><span class="cmap-n c6">6</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">T</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c6">6</span>
-                      </div>
-                    </div>
-                    <div class="cmap-gap"></div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">Y</span>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">U</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">I</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c7">7</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">O</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c7">7</span
-                        ><span class="cmap-n c18">18</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">P</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c18">18</span
-                        ><span class="cmap-n c8">8</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key wide combo">
-                      <span class="cmap-letter">ESC</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c17">17</span
-                        ><span class="cmap-n c8">8</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="cmap-row">
-                    <div class="cmap-key wide">
-                      <span class="cmap-letter">SHF</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c19">19</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">A</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">S</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c16">16</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">D</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">F</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c9">9</span
-                        ><span class="cmap-n c10">10</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">G</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c9">9</span>
-                      </div>
-                    </div>
-                    <div class="cmap-gap"></div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">H</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">J</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c10">10</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">K</span>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">L</span>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">;</span>
-                    </div>
-                    <div class="cmap-key wide">
-                      <span class="cmap-letter">'</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c19">19</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="cmap-row">
-                    <div class="cmap-key wide">
-                      <span class="cmap-letter">GUI</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">Z</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c11">11</span
-                        ><span class="cmap-n c16">16</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">X</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c11">11</span
-                        ><span class="cmap-n c12">12</span
-                        ><span class="cmap-n c14">14</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">C</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c12">12</span
-                        ><span class="cmap-n c13">13</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">V</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c13">13</span
-                        ><span class="cmap-n c14">14</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">B</span>
-                    </div>
-                    <div class="cmap-gap"></div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">N</span>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">M</span>
-                    </div>
-                    <div class="cmap-key">
-                      <span class="cmap-letter">,</span>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">.</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c15">15</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key combo">
-                      <span class="cmap-letter">/</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c15">15</span
-                        ><span class="cmap-n c20">20</span>
-                      </div>
-                    </div>
-                    <div class="cmap-key wide combo">
-                      <span class="cmap-letter">ENT</span>
-                      <div class="cmap-nums">
-                        <span class="cmap-n c20">20</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="cmap-legend">
-                  <div class="cmap-item">
-                    <span class="cmap-ln c12">12</span
-                    ><span class="cmap-la">X+C Copy</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c13">13</span
-                    ><span class="cmap-la">C+V Paste</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c14">14</span
-                    ><span class="cmap-la">X+V Cut</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c11">11</span
-                    ><span class="cmap-la">Z+X Undo</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c3">3</span
-                    ><span class="cmap-la">Q+E Select all</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c2">2</span
-                    ><span class="cmap-la">Q+W Save</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c10">10</span
-                    ><span class="cmap-la">F+J Enter</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c8">8</span
-                    ><span class="cmap-la">P+Esc Delete</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c18">18</span
-                    ><span class="cmap-la">O+P Ctrl+P (Quick Open)</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c15">15</span
-                    ><span class="cmap-la">./ Comment</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c20">20</span
-                    ><span class="cmap-la">/+Ent Win+L (Lock)</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c9">9</span
-                    ><span class="cmap-la">F+G Find</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c4">4</span
-                    ><span class="cmap-la">W+E Add next</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c5">5</span
-                    ><span class="cmap-la">W+R Find files</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c6">6</span
-                    ><span class="cmap-la">R+T Rename</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c7">7</span
-                    ><span class="cmap-la">I+O Copilot inline</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c1">1</span
-                    ><span class="cmap-la">TAB+Q Terminal</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c19">19</span
-                    ><span class="cmap-la">SHF+' Tab</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c17">17</span
-                    ><span class="cmap-la">TAB+ESC Alt+F4</span>
-                  </div>
-                  <div class="cmap-item">
-                    <span class="cmap-ln c16">16</span
-                    ><span class="cmap-la">Q+S+Z Soft off</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card systems">
-              <div class="card-head">
-                <h2>Connectivity &amp; RGB</h2>
-              </div>
-              <div class="line-list">
-                <div class="line-item">
-                  <span class="tag">BT profiles</span
-                  ><span
-                    >Layer 1 home row &mdash; BT0&ndash;BT4; clear-all on left
-                    pinky</span
-                  >
-                </div>
-                <div class="line-item">
-                  <span class="tag">BT clear</span
-                  ><span>Layer 2, A position (BT CLR)</span>
-                </div>
-                <div class="line-item">
-                  <span class="tag">USB / BLE</span
-                  ><span>Layer 2 &mdash; X = USB, C = BLE</span>
-                </div>
-                <div class="line-item">
-                  <span class="tag">RGB</span
-                  ><span
-                    >Layer 1 bottom-left &mdash; on/off, hue&plusmn;,
-                    effect&plusmn;, speed&plusmn;, brightness&plusmn;</span
-                  >
-                </div>
-                <div class="line-item">
-                  <span class="tag">Shift key</span
-                  ><span
-                    >double-tap toggles Caps Word and the transparent CAPS
-                    display overlay. Caps Word ends on a non-alpha key, but
-                    the display overlay remains toggled on.</span
-                  >
-                </div>
-                <div class="line-item">
-                  <span class="tag">Homerow rule</span
-                  ><span
-                    >hold triggers use opposite-hand keys, thumbs, and the
-                    joystick cluster</span
-                  >
-                </div>
-                <div class="line-item">
-                  <span class="tag">Side key</span
-                  ><span
-                    >small key left of joystick DOWN &mdash; unique per
-                    layer</span
-                  >
-                </div>
-                <div class="line-item">
-                  <span class="tag">Soft off</span
-                  ><span>Q+S+Z &mdash; hold 2 s; wake by pressing any key</span>
-                </div>
-              </div>
+          <div class="card grow">
+            <div class="card-head"><h2>Bluetooth &amp; system</h2></div>
+            <div class="rows">
+              <div class="r"><b>Profiles</b><span>Num layer home row: <kbd>BT0</kbd> to <kbd>BT4</kbd></span></div>
+              <div class="r"><b>Unpair</b><span>this profile: Sym + <kbd>A</kbd> held 1 s · all: Num + <kbd>Shift</kbd> held 1 s</span></div>
+              <div class="r"><b>Output</b><span>Sym + <kbd>X</kbd> USB · Sym + <kbd>C</kbd> Bluetooth</span></div>
+              <div class="r"><b>Flash</b><span>bootloader: Fn + <kbd>C</kbd> or <kbd>,</kbd> · reset: Fn + <kbd>Z</kbd> or <kbd>.</kbd></span></div>
+              <div class="r"><b>Power</b><span><kbd>Q</kbd>+<kbd>S</kbd>+<kbd>Z</kbd> held 2 s = soft off; any key wakes it</span></div>
+              <div class="r"><b>Security</b><span>Sym + <kbd>Tab</kbd> = Ctrl+Alt+Del · <kbd>/</kbd>+<kbd>Enter</kbd> = lock PC</span></div>
+              <div class="r"><b>Lighting</b><span>Num layer bottom row: RGB on/off, hue, effect, speed, brightness</span></div>
             </div>
           </div>
-          <!-- /.bottom-grid -->
         </div>
-        <!-- /.main-col -->
-        <div class="notes-sidebar">
-          <h2>Notes</h2>
-          <div class="notes-lines" style="flex: 1; min-height: 0"></div>
-        </div>
-      </div>
-      <!-- /.body-grid -->
+      </section>
     </div>
+
+    <script>
+      // ── Physical layout (key units). Positions match the keymap: ──────
+      //  0-5 / 7-12 top row, 13-18 / 22-27 home row, 28-33 / 36-41 bottom,
+      //  6 / 19-21 / 35 joystick, 34 encoder click, 42-47 thumbs.
+      const P = [];
+      for (let i = 0; i < 6; i++) {
+        P[i] = [i, 0];
+        P[13 + i] = [i, 1];
+        P[28 + i] = [i, 2];
+        P[7 + i] = [9.8 + i, 0];
+        P[22 + i] = [9.8 + i, 1];
+        P[36 + i] = [9.8 + i, 2];
+      }
+      P[6] = [7.4, 0];
+      P[19] = [6.4, 1];
+      P[20] = [7.4, 1];
+      P[21] = [8.4, 1];
+      P[34] = [6.4, 2];
+      P[35] = [7.4, 2];
+      [3.5, 4.5, 5.5, 9.3, 10.3, 11.3].forEach((x, i) => (P[42 + i] = [x, 3.2]));
+      const JOY = new Set([6, 19, 20, 21, 35]);
+      const ENC = 34;
+      const WIDTH_U = 15.8;
+
+      // ── Layers ──────────────────────────────────────────────────────
+      // "tap|hold|style". ""  = transparent (drawn as the faded Base key).
+      // "NONE" = no key.  "PIPE" = the | character.
+      // Styles: mod, entry, held, alert.
+      const LAYERS = {
+        base: {
+          turn: ["scroll down", "scroll up"],
+          keys: [
+            "Tab|2× AltTab", "Q", "W", "E", "R", "T",   "↑",   "Y", "U", "I", "O", "P", "Esc",
+            "Shift|2× CAPS", "A|Gui|mod", "S|Alt|mod", "D|Shift|mod", "F|Ctrl|mod", "G",
+              "←", "Enter", "→",
+              "H", "J|Ctrl|mod", "K|Shift|mod", "L|Alt|mod", ";|Gui|mod", "'",
+            "Win", "Z", "X", "C", "V", "B",   "Mid click", "↓",   "N", "M", ",", ".", "/", "Enter",
+            "Space", "Bksp|hold Fn|entry", "Sym|hold|entry",   "Num|hold|entry", "Space|hold Fn|entry", "Ctrl",
+          ],
+        },
+        num: {
+          turn: ["volume up", "volume down"],
+          keys: [
+            "", "1", "2", "3", "4", "5",   "Max",   "6", "7", "8", "9", "0", "Ins",
+            "Clear all|hold 1 s|alert", "BT0", "BT1", "BT2", "BT3", "BT4",
+              "Snap ◀", "Task view", "Snap ▶",
+              "←", "↓", "↑", "→", "Home", "PgUp",
+            "", "RGB off", "RGB on", "Hue +", "Hue −", "FX +",   "Ctrl Spc|mute",  "Min",
+              "FX −", "Speed +", "Bright +", "Bright −", "End", "PgDn",
+            "Ctrl Space", "", "Alt Tab",   "Num|held|held", "Del", "",
+          ],
+        },
+        sym: {
+          turn: ["move line up", "move line down"],
+          keys: [
+            "Ctrl Alt Del||alert", "!", "@", "#", "$", "%",   "Prev",   "^", "&", "*", "(", ")", "Bksp",
+            "", "BT clear|hold 1 s|alert", "Left click", "Mid click", "Right click", "Btn 4",
+              "Desk ◀", "Play", "Desk ▶",
+              "-", "=", "[", "]", "\\", "`",
+            "", "USB", "BLE", "NONE", "NONE", "Right click",   "Dup line ↓",  "Next",
+              "_", "+", "{", "}", "PIPE", "~",
+            "", "", "Sym|held|held",   "", "Enter", "Right click",
+          ],
+        },
+        fn: {
+          turn: ["next tab", "prev tab"],
+          keys: [
+            "", "F1", "F2", "F3", "F4", "F5",   "Mouse ↑",   "F6", "F7", "F8", "F9", "F10", "F11",
+            "", "", "Shift Tab", "Alt", "Tab", "Btn 4",
+              "Mouse ←", "Click|hold R", "Mouse →",
+              "", "Left click", "Mid click", "Right click", "PrtSc", "F12",
+            "", "Reset||alert", "", "Boot||alert", "", "Btn 5",   "Close tab|reopen",  "Mouse ↓",
+              "", "", "Boot||alert", "Reset||alert", "ScrLk", "Pause",
+            "", "Bksp|or hold|held", "",   "", "Space|or hold|held", "",
+          ],
+        },
+      };
+
+      // ── Combos (keep in step with the combos block in the keymap) ───
+      // at: edge (default, adjacent keys) | above | below | over | around
+      const COMBOS = [
+        { k: [0, 1], l: "Terminal" },
+        { k: [1, 2], l: "Save" },
+        { k: [2, 3], l: "Ctrl+D" },
+        { k: [4, 5], l: "Rename" },
+        { k: [1, 3], l: "Select all", at: "above" },
+        { k: [2, 4], l: "Find in files", at: "below" },
+        { k: [0, 12], l: "Alt+F4", at: "over" },
+        { k: [9, 10], l: "Ctrl+I" },
+        { k: [10, 11], l: "Ctrl+P" },
+        { k: [11, 12], l: "Delete", fast: true },
+        { k: [17, 18], l: "Find" },
+        { k: [17, 23], l: "Enter", fast: true, at: "below" },
+        { k: [13, 27], l: "Tab", fast: true, at: "around" },
+        { k: [29, 30], l: "Undo" },
+        { k: [30, 31], l: "Copy" },
+        { k: [31, 32], l: "Paste" },
+        { k: [29, 31], l: "Redo", at: "above" },
+        { k: [30, 32], l: "Cut", at: "below" },
+        { k: [39, 40], l: "Comment" },
+        { k: [40, 41], l: "Lock PC" },
+      ];
+      const SOFT_OFF = [1, 15, 29];
+
+      // ── Rendering ───────────────────────────────────────────────────
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+
+      function parse(spec) {
+        const [t, h = "", c = ""] = spec.split("|");
+        return { t: t === "PIPE" ? "|" : t, h, c };
+      }
+
+      function sizeClass(text) {
+        const n = [...text].length;
+        return n <= 1 ? "xl" : n <= 3 ? "l" : n <= 5 ? "m" : n <= 8 ? "s" : "xs";
+      }
+
+      function drawLayer(board) {
+        const layer = LAYERS[board.dataset.layer];
+        const u = 30;
+        const uy = 33;
+        const size = u - 3;
+        board.style.width = WIDTH_U * u + "px";
+        board.style.height = 4.2 * uy + "px";
+
+        layer.keys.forEach((spec, i) => {
+          let key;
+          if (spec === "") key = { t: parse(LAYERS.base.keys[i]).t, h: "", c: "ghost" };
+          else if (spec === "NONE") key = { t: "", h: "", c: "none" };
+          else key = parse(spec);
+
+          const cls = ["k", key.c];
+          if (JOY.has(i)) cls.push("joy");
+          if (i === ENC) cls.push("enc");
+          const k = el("div", cls.join(" "));
+          k.style.left = P[i][0] * u + "px";
+          k.style.top = P[i][1] * uy + "px";
+          k.style.width = size + "px";
+          k.style.height = uy - 3 + "px";
+          k.append(el("span", "t " + sizeClass(key.t), key.t));
+          if (key.h) k.append(el("span", "h", key.h));
+          board.append(k);
+        });
+
+        // Encoder rotation, in the gap between the thumb clusters.
+        const turn = el("div", "turn");
+        turn.style.left = 6.7 * u + "px";
+        turn.style.top = 3.15 * uy + "px";
+        turn.append(el("b", null, "encoder turn"));
+        turn.append(el("div", null, "↻ " + layer.turn[0]));
+        turn.append(el("div", null, "↺ " + layer.turn[1]));
+        board.append(turn);
+      }
+
+      function drawCombos(map) {
+        const U = 38, KW = 35, KH = 35, GAP = 25, PADX = 14, TOP = 36;
+        const BOTTOM = 40;
+        const W = PADX * 2 + (WIDTH_U - 1) * U + KW;
+        const H = TOP + 3 * KH + 2 * GAP + BOTTOM;
+        map.style.width = W + "px";
+        map.style.height = H + "px";
+
+        const x = (i) => PADX + P[i][0] * U;
+        const cx = (i) => x(i) + KW / 2;
+        const rowTop = (i) => TOP + P[i][1] * (KH + GAP);
+
+        const used = new Set(COMBOS.flatMap((c) => c.k));
+        const base = LAYERS.base.keys;
+        for (let i = 0; i < 42; i++) {
+          if (JOY.has(i) || i === ENC) continue;
+          const k = el("div", "ck" + (used.has(i) ? " on" : ""), parse(base[i]).t);
+          k.style.left = x(i) + "px";
+          k.style.top = rowTop(i) + "px";
+          k.style.width = KW + "px";
+          k.style.height = KH + "px";
+          if (SOFT_OFF.includes(i)) k.append(el("span", "dot"));
+          map.append(k);
+        }
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("width", W);
+        svg.setAttribute("height", H);
+        map.prepend(svg);
+
+        const pill = (c, px, py) => {
+          const p = el("div", "pill" + (c.fast ? " fast" : ""), c.l);
+          p.style.left = px + "px";
+          p.style.top = py + "px";
+          map.append(p);
+        };
+        const path = (c, d) => {
+          const p = document.createElementNS(svgNS, "path");
+          p.setAttribute("d", d);
+          if (c.fast) p.setAttribute("class", "fast");
+          svg.append(p);
+        };
+
+        for (const c of COMBOS) {
+          const [a, b] = c.k;
+          const at = c.at || "edge";
+          const top = rowTop(a), bot = top + KH;
+          if (at === "edge") {
+            pill(c, (x(a) + KW + x(b)) / 2, top + KH * 0.72);
+          } else if (at === "above" || at === "over") {
+            const y = at === "over" ? top - GAP - 2 : top - GAP / 2;
+            path(c, `M${cx(a)} ${top} V${y} H${cx(b)} V${top}`);
+            pill(c, (cx(a) + cx(b)) / 2, y);
+          } else if (at === "below") {
+            const y = bot + GAP / 2;
+            path(c, `M${cx(a)} ${bot} V${y} H${cx(b)} V${bot}`);
+            pill(c, (cx(a) + cx(b)) / 2, y);
+          } else if (at === "around") {
+            // Outer keys on the same row: route around the outside, under the board.
+            const mid = top + KH / 2;
+            const y = TOP + 3 * KH + 2 * GAP + BOTTOM / 2 + 4;
+            const left = PADX - 8, right = x(b) + KW + 8;
+            path(c, `M${x(a)} ${mid} H${left} V${y} H${right} V${mid} H${x(b) + KW}`);
+            pill(c, (left + right) / 2, y);
+          }
+        }
+      }
+
+      document.querySelectorAll(".board").forEach(drawLayer);
+      drawCombos(document.getElementById("cmap"));
+    </script>
   </body>
 </html>

@@ -63,11 +63,27 @@ if (-not (Test-Path $builtExe)) {
 }
 
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
-$runningProcess = Get-Process -Name "zmk-hid-host.silent" -ErrorAction SilentlyContinue
-if ($runningProcess) {
-    Stop-Process -Id $runningProcess.Id -Force
-    $runningProcess.WaitForExit()
+# Remember how the host app was started (arguments such as -c <config>)
+# so it can be relaunched the same way after the exe is replaced.
+$running = @(Get-CimInstance Win32_Process -Filter "Name = 'zmk-hid-host.silent.exe'")
+$relaunchCommandLines = @($running | ForEach-Object { $_.CommandLine } | Where-Object { $_ })
+foreach ($proc in $running) {
+    Stop-Process -Id $proc.ProcessId -Force
+    Wait-Process -Id $proc.ProcessId -ErrorAction SilentlyContinue
 }
 
 Copy-Item $builtExe (Join-Path $InstallRoot "zmk-hid-host.silent.exe") -Force
 Write-Host "Installed zmk-hid-host.silent.exe to $InstallRoot"
+
+# Relaunch from the install folder, where the json config lives.
+foreach ($commandLine in $relaunchCommandLines) {
+    $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine      = $commandLine
+        CurrentDirectory = $InstallRoot
+    }
+    if ($result.ReturnValue -eq 0) {
+        Write-Host "Restarted host app: $commandLine"
+    } else {
+        Write-Warning "Could not restart host app (code $($result.ReturnValue)). Start it manually."
+    }
+}

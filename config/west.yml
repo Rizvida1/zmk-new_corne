@@ -10,10 +10,10 @@ manifest:
       # See:
       # - https://zmk.dev/docs/features/modules
       # - https://docs.zephyrproject.org/3.5.0/develop/west/manifest.html#projects
+  # The eyelash_corne board comes from this repo's own boards/arm/ folder
+  # (zephyr/module.yml). Upstream a741725193/zmk-new_corne has since moved
+  # to a shield layout for newer ZMK and is no longer compatible.
   projects:
-    - name: eyelash_corne
-      url: https://github.com/a741725193/zmk-new_corne
-      revision: main
     - name: zmk-nice-oled
       remote: mctechnology17
       revision: main

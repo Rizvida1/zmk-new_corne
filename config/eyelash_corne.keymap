@@ -28,30 +28,32 @@
 
 &soft_off { hold-time-ms = <2000>; };
 
-/* Homerow mods configuration */
-// Key Layout for Eyelash Corne (42 keys + extras)
-// Based on matrix transform and actual key bindings:
-//
-// Standard Keys (0-41):
-// ┌───┬───┬───┬───┬───┬───┐              ┌───┐     ┌───┬───┬───┬───┬───┬───┐
-// │ 0 │ 1 │ 2 │ 3 │ 4 │ 5 │              │ 6 │     │ 7 │ 8 │ 9 │10 │11 │12 │
-// ├───┼───┼───┼───┼───┼───┤          ┌───┼───┼───┐ ├───┼───┼───┼───┼───┼───┤
-// │13 │14 │15 │16 │17 │18 │          │19 │20 │21 │ │22 │23 │24 │25 │26 │27 │
-// ├───┼───┼───┼───┼───┼───┤          └───┼───┼───┘ ├───┼───┼───┼───┼───┼───┤
-// │28 │29 │30 │31 │32 │33 │  ┌───┐       │35 │     │36 │37 │38 │39 │40 │41 │
-// └───┴───┴───┼───┼───┼───┤  │34 │       └───┘     ├───┼───┼───┼───┴───┴───┘
-//             │36 │37 │38 │  └───┘                 │39 │40 │41 │
-//             └───┴───┴───┘                        └───┴───┴───┘
-//
-// Special positioning for joystick/pointing:
-//  6 = UP movement       19,20,21 = LEFT, CENTER/CLICK, RIGHT movement    35 = DOWN movement  
-//
-// Note: Encoder scroll is handled separately via sensor-bindings
+// ── Layers ──────────────────────────────────────────────────────────
+// CAPS sits directly above BASE so NUM/SYM/FN still override it while
+// caps mode is on (e.g. typing MAX_2 works).
+#define BASE 0
+#define CAPS 1
+#define NUM  2
+#define SYM  3
+#define FN   4
 
-#define KEYS_L 0 1 2 3 4 5 13 14 15 16 17 18 28 29 30 31 32 33 34  // Left hand keys
-#define KEYS_R 7 8 9 10 11 12 22 23 24 25 26 27 35 36 37 38 39 40 41  // Right hand keys (excluding joystick)
-#define THUMBS 36 37 38 40 41 43  // Existing triggers plus Backspace thumb (position 43).
-#define POINTING 6 19 20 21 35  // Joystick cluster
+// ── Key positions (verified against the board's matrix transform) ───
+// ┌───┬───┬───┬───┬───┬───┐            ┌───┐            ┌───┬───┬───┬───┬───┬───┐
+// │ 0 │ 1 │ 2 │ 3 │ 4 │ 5 │            │ 6 │            │ 7 │ 8 │ 9 │10 │11 │12 │
+// ├───┼───┼───┼───┼───┼───┤        ┌───┼───┼───┐        ├───┼───┼───┼───┼───┼───┤
+// │13 │14 │15 │16 │17 │18 │        │19 │20 │21 │        │22 │23 │24 │25 │26 │27 │
+// ├───┼───┼───┼───┼───┼───┤ ┌───┐  └───┼───┼───┘        ├───┼───┼───┼───┼───┼───┤
+// │28 │29 │30 │31 │32 │33 │ │34 │      │35 │            │36 │37 │38 │39 │40 │41 │
+// └───┴───┴───┼───┼───┼───┤ └───┘      └───┘            ├───┼───┼───┼───┴───┴───┘
+//             │42 │43 │44 │                             │45 │46 │47 │
+//             └───┴───┴───┘                             └───┴───┴───┘
+//  34 = encoder click.  Joystick: 6 = UP, 19/20/21 = LEFT/CENTER/RIGHT, 35 = DOWN.
+//  Encoder rotation is handled separately via sensor-bindings.
+
+#define KEYS_L 0 1 2 3 4 5 13 14 15 16 17 18 28 29 30 31 32 33 34  // Left hand keys + encoder click
+#define KEYS_R 7 8 9 10 11 12 22 23 24 25 26 27 36 37 38 39 40 41  // Right hand keys
+#define THUMBS 42 43 44 45 46 47                                    // All six thumb keys
+#define POINTING 6 19 20 21 35                                      // Joystick cluster
 #define QUICK_TAP_MS 300
 
 // Create homerow mod behaviors
@@ -69,21 +71,48 @@
         hold-trigger-key-positions = <TRIGGER_POS>; \
     };
 
-// Shift-specific homerow mods: shift is the one mod needed mid-stream while
-// typing fast, so it gets a shorter tapping term and a much shorter
-// prior-idle window. A misfired shift only produces a capital letter,
-// so the looser settings are a safe tradeoff here (unlike GUI/Alt/Ctrl).
+// Shift-specific homerow mods: tap-preferred, so Shift is decided ONLY by
+// how long the key is held, never by another key being pressed+released
+// while it is down. With "balanced", fast rolls like K->E in "makes"
+// (E released before K) turned into Shift+E ("maEs"). Rolls hold the key
+// ~60-120 ms; a deliberate Shift+letter keeps it down past 160 ms.
+//   Rolls still capitalise?   raise tapping-term-ms (e.g. 180-200).
+//   Capitals come out lower?  lower it (e.g. 140), or hold Shift a beat longer.
+// The short prior-idle keeps Shift usable right after Space.
 
 #define MAKE_HRM_SHIFT(NAME, HOLD, TAP, TRIGGER_POS) \
     NAME: NAME { \
         compatible = "zmk,behavior-hold-tap"; \
         #binding-cells = <2>; \
         bindings = <HOLD>, <TAP>; \
-        flavor = "hold-preferred"; \
-        tapping-term-ms = <200>; \
+        flavor = "tap-preferred"; \
+        tapping-term-ms = <160>; \
         quick-tap-ms = <QUICK_TAP_MS>; \
-        require-prior-idle-ms = <40>; \
+        require-prior-idle-ms = <75>; \
         hold-trigger-key-positions = <TRIGGER_POS>; \
+    };
+
+// ── Combo helpers ───────────────────────────────────────────────────
+// COMBO: only fires if no key was pressed in the previous 150 ms, so
+// letter rolls while typing ("we", "start", "point") never trigger it.
+// COMBO_FAST: no idle requirement, for combos used right after typing
+// (Enter, Tab, Delete) on key pairs that don't occur in normal words.
+
+#define COMBO(NAME, BINDING, KEYPOS) \
+    combo_##NAME { \
+        timeout-ms = <50>; \
+        require-prior-idle-ms = <150>; \
+        key-positions = <KEYPOS>; \
+        bindings = <BINDING>; \
+        layers = <BASE CAPS>; \
+    };
+
+#define COMBO_FAST(NAME, BINDING, KEYPOS) \
+    combo_##NAME { \
+        timeout-ms = <50>; \
+        key-positions = <KEYPOS>; \
+        bindings = <BINDING>; \
+        layers = <BASE CAPS>; \
     };
 
 / {
@@ -92,7 +121,7 @@
 
         MAKE_HRM(hml, &kp, &kp, KEYS_R THUMBS POINTING)
 
-        // Right-hand homerow mods  
+        // Right-hand homerow mods
 
         MAKE_HRM(hmr, &kp, &kp, KEYS_L THUMBS POINTING)
 
@@ -108,11 +137,12 @@
             bindings = <&kp TAB>, <&kp LA(TAB)>;
         };
 
+        // Tap = Shift, double-tap = toggle CAPS layer.
         shift_caps: shift_caps {
             compatible = "zmk,behavior-tap-dance";
-            display-name = "Shift/Caps Word";
+            display-name = "Shift/Caps";
             #binding-cells = <0>;
-            bindings = <&kp LEFT_SHIFT>, <&cw_tog>;
+            bindings = <&kp LEFT_SHIFT>, <&tog CAPS>;
 
             tapping-term-ms = <200>;
         };
@@ -134,147 +164,56 @@
             quick-tap-ms = <175>;
             bindings = <&mkp>, <&mkp>;
         };
+
+        // Bluetooth clear guarded by a 1-second hold. A tap does nothing,
+        // so a stray press can't wipe pairings.
+        bt_hold: bt_hold {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <1000>;
+            bindings = <&bt>, <&none>;
+        };
+
+        // Right thumb on the CAPS layer: tap = Space + leave caps,
+        // hold = FN (same timing as the stock &lt).
+        lt_cx: lt_caps_exit {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <200>;
+            bindings = <&mo>, <&cx>;
+        };
     };
 
     combos {
         compatible = "zmk,combos";
 
-        combo_copy {
-            timeout-ms = <50>;
-            key-positions = <30 31>; // X + C 
-            bindings = <&kp LC(C)>;
-            layers = <0>;
-        };
+        COMBO(copy,          &kp LC(C),      30 31)   // X + C
+        COMBO(paste,         &kp LC(V),      31 32)   // C + V
+        COMBO(cut,           &kp LC(X),      30 32)   // X + V
+        COMBO(undo,          &kp LC(Z),      29 30)   // Z + X
+        COMBO(redo,          &kp LC(Y),      29 31)   // Z + C
+        COMBO(ctrl_d,        &kp LC(D),       2  3)   // W + E
+        COMBO(ctrl_f,        &kp LC(F),      17 18)   // F + G
+        COMBO(ctrl_shift_f,  &kp LC(LS(F)),   2  4)   // W + R
+        COMBO(ctrl_p,        &kp LC(P),      10 11)   // O + P
+        COMBO(save,          &kp LC(S),       1  2)   // Q + W
+        COMBO(copilot_inline,&kp LC(I),       9 10)   // I + O
+        COMBO(all,           &kp LC(A),       1  3)   // Q + E
+        COMBO(terminal,      &kp LC(GRAVE),   0  1)   // Tab + Q
+        COMBO(alt_f4,        &kp LA(F4),      0 12)   // Tab + Esc
+        COMBO(toggle_comment,&kp LC(FSLH),   39 40)   // . + /
+        COMBO(lock_windows,  &kp LG(L),      40 41)   // / + Enter
+        COMBO(rename,        &kp F2,          4  5)   // R + T
 
-        combo_paste {
-            timeout-ms = <50>;
-            key-positions = <31 32>; // C + V 
-            bindings = <&kp LC(V)>;
-            layers = <0>;
-        };
-
-        combo_cut {
-            timeout-ms = <50>;
-            key-positions = <30 32>; // X + V 
-            bindings = <&kp LC(X)>;
-            layers = <0>;
-        };
-
-        combo_undo {
-            timeout-ms = <50>;
-            key-positions = <29 30>; // Z + X
-            bindings = <&kp LC(Z)>;
-            layers = <0>;
-        };
-
-        combo_delete {
-            timeout-ms = <50>;
-            key-positions = <11 12>; // P + Esc
-            bindings = <&kp DEL>;
-            layers = <0>;
-        };
-
-        combo_ctrl_d {
-            timeout-ms = <50>;
-            key-positions = <2 3>; // W + E
-            bindings = <&kp LC(D)>;
-            layers = <0>;
-        };
-
-        combo_ctrl_f {
-            timeout-ms = <50>;
-            key-positions = <17 18>; // F + G (Find + Go)
-            bindings = <&kp LC(F)>;
-            layers = <0>;
-        };
-
-        combo_ctrl_shift_f {
-            timeout-ms = <50>;
-            key-positions = <2 4>; // W + R
-            bindings = <&kp LC(LS(F))>;
-            layers = <0>;
-        };
-
-            combo_ctrl_p {
-                timeout-ms = <50>;
-                key-positions = <10 11>; // O + P
-                bindings = <&kp LC(P)>;
-                layers = <0>;
-            };
-
-        combo_save {
-            timeout-ms = <50>;
-            key-positions = <1 2>; // Q + W
-            bindings = <&kp LC(S)>;
-            layers = <0>;
-        };
-
-        combo_copilot_inline {
-            timeout-ms = <50>;
-            key-positions = <10 9>; // I + O (adjacent on right hand row)
-            bindings = <&kp LC(I)>; // Ctrl+I (GitHub Copilot inline suggestion)
-            layers = <0>;
-        };
-
-        combo_all {
-            bindings = <&kp LC(A)>;
-            key-positions = <1 3>;
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_enter {
-            bindings = <&kp RET>;
-            key-positions = <23 17>;
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_terminal {
-            bindings = <&kp LC(GRAVE)>;
-            key-positions = <0 1>;
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_tab_pinky {
-            bindings = <&kp TAB>;
-            key-positions = <13 27>; // Left pinky (SHF) + right pinky (')
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_alt_f4 {
-            bindings = <&kp LA(F4)>;
-            key-positions = <0 12>; // TAB + ESC
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_toggle_comment {
-            bindings = <&kp LC(FSLH)>;
-            key-positions = <39 40>; // . + /
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_lock_windows {
-            bindings = <&kp LG(L)>;
-            key-positions = <40 41>; // / + Enter
-            timeout-ms = <50>;
-            layers = <0>;
-        };
-
-        combo_rename {
-            bindings = <&kp F2>;
-            key-positions = <4 5>; // R + T (Rename + Tag/Type)
-            timeout-ms = <50>;
-            layers = <0>;
-        };
+        COMBO_FAST(delete,   &kp DEL,        11 12)   // P + Esc
+        COMBO_FAST(enter,    &kp RET,        17 23)   // F + J
+        COMBO_FAST(tab_pinky,&kp TAB,        13 27)   // Shift + '
 
         softoff {
             bindings = <&soft_off>;
-            key-positions = <1 15 29>;
+            key-positions = <1 15 29>;  // Q + S + Z, all layers
         };
     };
 
@@ -291,16 +230,16 @@
         tap-ms = <30>;
     };
 
-  
-
     macros {
-        // Activates Caps Word AND toggles layer 4 ("CAPS") at the same time,
-        // so the display shows the layer name while caps word is active.
-        // Double-shift again to toggle layer 4 back off.
-        cw_tog: cw_tog {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            bindings = <&macro_tap &caps_word &tog 4>;
+        // Caps exit: return to BASE, then tap the given key.
+        cx: caps_exit {
+            compatible = "zmk,behavior-macro-one-param";
+            #binding-cells = <1>;
+            bindings
+                = <&macro_tap &to BASE>
+                , <&macro_param_1to1>
+                , <&macro_tap &kp MACRO_PLACEHOLDER>
+                ;
         };
 
         // Snap window left and dismiss Snap Assist overlay with ESC.
@@ -327,7 +266,24 @@
 &tab_alt_tab      &kp Q        &kp W        &kp E         &kp R         &kp T                         &kp UP                &kp Y  &kp U         &kp I         &kp O        &kp P           &kp ESC
 &shift_caps  &hml LGUI A  &hml LALT S  &hml_shift LSHFT D  &hml LCTRL F  &kp G               &kp LEFT  &kp ENTER  &kp RIGHT  &kp H  &hmr LCTRL J  &hmr_shift RSHFT K  &hmr LALT L  &hmr LGUI SEMI  &kp SQT
 &kp LGUI     &kp Z        &kp X        &kp C         &kp V         &kp B  &mkp MCLK              &kp DOWN              &kp N  &kp M         &kp COMMA     &kp DOT      &kp FSLH        &kp ENTER
-                                       &kp SPACE     &lt 3 BSPC    &mo 2                                               &mo 1  &lt 3 SPACE   &kp RCTRL
+                                       &kp SPACE     &lt FN BSPC   &mo SYM                                             &mo NUM  &lt FN SPACE  &kp RCTRL
+            >;
+
+            sensor-bindings = <&scroll_encoder>;
+        };
+
+        // Caps mode: a real layer instead of Caps Word, so the "CAPS" label
+        // on the display can never disagree with what is being typed.
+        // Letters are shifted; Space / Enter / Esc / , . / ' type the key
+        // and drop back to BASE. Double-tap Shift also turns it off.
+        // Number/symbol layers still work on top of it.
+        caps_layer {
+            display-name = "CAPS";
+            bindings = <
+&trans       &kp LS(Q)        &kp LS(W)        &kp LS(E)               &kp LS(R)         &kp LS(T)               &trans              &kp LS(Y)  &kp LS(U)         &kp LS(I)               &kp LS(O)        &kp LS(P)       &cx ESC
+&trans       &hml LGUI LS(A)  &hml LALT LS(S)  &hml_shift LSHFT LS(D)  &hml LCTRL LS(F)  &kp LS(G)       &trans  &cx ENTER  &trans  &kp LS(H)  &hmr LCTRL LS(J)  &hmr_shift RSHFT LS(K)  &hmr LALT LS(L)  &hmr LGUI SEMI  &cx SQT
+&trans       &kp LS(Z)        &kp LS(X)        &kp LS(C)               &kp LS(V)         &kp LS(B)  &trans       &trans              &kp LS(N)  &kp LS(M)         &cx COMMA               &cx DOT          &cx FSLH        &cx ENTER
+                                               &cx SPACE               &trans            &trans                                      &trans     &lt_cx FN SPACE   &trans
             >;
 
             sensor-bindings = <&scroll_encoder>;
@@ -337,7 +293,7 @@
             display-name = "NUMBER";
             bindings = <
 &trans           &kp N1           &kp N2          &kp N3           &kp N4           &kp N5                                               &kp LG(UP)                   &kp N6           &kp N7           &kp N8           &kp N9           &kp N0    &kp INS
-&bt BT_CLR_ALL   &bt BT_SEL 0     &bt BT_SEL 1    &bt BT_SEL 2     &bt BT_SEL 3     &bt BT_SEL 4                                 &win_snap_left_linger  &kp LG(TAB)   &win_snap_right_linger  &kp LEFT         &kp DOWN         &kp UP           &kp RIGHT        &kp HOME  &kp PG_UP
+&bt_hold BT_CLR_ALL &bt BT_SEL 0  &bt BT_SEL 1    &bt BT_SEL 2     &bt BT_SEL 3     &bt BT_SEL 4                                 &win_snap_left_linger  &kp LG(TAB)   &win_snap_right_linger  &kp LEFT         &kp DOWN         &kp UP           &kp RIGHT        &kp HOME  &kp PG_UP
 &trans           &rgb_ug RGB_OFF  &rgb_ug RGB_ON  &rgb_ug RGB_HUI  &rgb_ug RGB_HUD  &rgb_ug RGB_EFF  &mt LC(SPACE) LG(LA(K))             &kp LG(DOWN)                 &rgb_ug RGB_EFR  &rgb_ug RGB_SPI  &rgb_ug RGB_BRI  &rgb_ug RGB_BRD  &kp END   &kp PG_DN
                                                   &kp LC(SPACE)    &trans           &kp LA(TAB)                                                                       &trans           &kp DEL           &trans
             >;
@@ -349,7 +305,7 @@
             display-name = "SYMBOL";
             bindings = <
 &kp LC(LA(DEL))  &kp EXCL      &kp AT        &kp HASH   &kp DLLR  &kp PRCNT                            &kp C_PREV             &kp CARET  &kp AMPS   &kp ASTRK  &kp LPAR  &kp RPAR  &kp BSPC
-&trans           &bt BT_CLR    &mkp LCLK     &mkp MCLK  &mkp RCLK &mkp MB4             &kp LC(LG(LEFT))  &kp C_PLAY_PAUSE  &kp LC(LG(RIGHT))   &kp MINUS  &kp EQUAL  &kp LBKT   &kp RBKT  &kp BSLH  &kp GRAVE
+&trans           &bt_hold BT_CLR &mkp LCLK   &mkp MCLK  &mkp RCLK &mkp MB4             &kp LC(LG(LEFT))  &kp C_PLAY_PAUSE  &kp LC(LG(RIGHT))   &kp MINUS  &kp EQUAL  &kp LBKT   &kp RBKT  &kp BSLH  &kp GRAVE
 &trans           &out OUT_USB  &out OUT_BLE  &none      &none     &mkp RCLK  &kp LA(LS(DOWN))               &kp C_NEXT             &kp UNDER  &kp PLUS   &kp LBRC   &kp RBRC  &kp PIPE  &kp TILDE
                                              &trans     &trans    &trans                                                                 &trans     &kp RET    &mkp RCLK
             >;
@@ -360,27 +316,13 @@
         layer_3 {
             display-name = "Fn";
             bindings = <
-&studio_unlock  &kp F1      &kp F2         &kp F3        &kp F4         &kp F5                                           &mmv MOVE_UP                     &kp F6  &kp F7     &kp F8       &kp F9      &kp F10          &kp F11
+&trans          &kp F1      &kp F2         &kp F3        &kp F4         &kp F5                                           &mmv MOVE_UP                     &kp F6  &kp F7     &kp F8       &kp F9      &kp F10          &kp F11
 &trans          &trans      &kp LS(TAB)    &kp LALT      &kp TAB        &mkp MB4                         &mmv MOVE_LEFT  &joy_click_hold RCLK LCLK  &mmv MOVE_RIGHT  &trans  &mkp LCLK  &mkp MCLK    &mkp RCLK   &kp PRINTSCREEN  &kp F12
 &trans          &sys_reset  &trans         &bootloader   &trans         &mkp MB5  &mt LC(LS(T)) LC(W)                    &mmv MOVE_DOWN                   &trans  &trans     &bootloader  &sys_reset  &kp SCROLLLOCK   &kp PAUSE_BREAK
                                            &trans        &kp BSPC       &trans                                                                            &trans  &kp SPACE  &trans
             >;
 
             sensor-bindings = <&inc_dec_kp LC(TAB) LC(LS(TAB))>;
-        };
-
-        // Transparent overlay: all keys pass through to layer 0.
-        // Its only job is to change the display name to "CAPS" while
-        // Caps Word is active. Double-shift toggles this layer back off.
-        caps_layer {
-            display-name = "CAPS";
-            bindings = <
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-                        &trans  &trans  &trans                          &trans  &trans  &trans
-            >;
-            sensor-bindings = <&scroll_encoder>;
         };
     };
 };

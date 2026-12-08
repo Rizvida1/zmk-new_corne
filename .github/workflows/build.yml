@@ -4,6 +4,13 @@ on:
   push:
     paths-ignore:
       - "keymap-drawer/**"
+      - "host_patches/**"
+      - "docs/**"
+      - "**.md"
+      - "keyboard_cheatsheet.html"
+      - "keymap_drawer.config.yaml"
+      - "generate_keymap.bat"
+      - ".github/workflows/draw.yml"
 
 jobs:
   build:

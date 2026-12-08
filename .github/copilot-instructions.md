@@ -8,32 +8,45 @@ This is a ZMK (Zephyr Mechanical Keyboard) firmware configuration for the **Eyel
 
 ### Core Configuration Files
 
-- **`config/eyelash_corne.keymap`** - Main keymap with 4 layers, homerow mods, combos, and macros
-- **`config/west.yml`** - ZMK module dependencies and hardware board definitions
+- **`config/eyelash_corne.keymap`** - Main keymap with 5 layers, homerow mods, combos, and macros
+- **`config/west.yml`** - ZMK module dependencies
 - **`build.yaml`** - Build targets for left/right halves, Studio support, and settings reset
-- **`boards/arm/eyelash_corne/`** - Hardware-specific device tree files and configurations
+- **`boards/arm/eyelash_corne/`** - The board definition actually used by the build (this repo is a Zephyr module via `zephyr/module.yml`). Do NOT delete it: upstream `a741725193/zmk-new_corne` moved to a shield layout for newer ZMK and is incompatible with v0.3.0.
+- **`docs/display-notes.md`** - Display troubleshooting history (moved out of the `.conf` comments)
 
 ### Key Architecture Patterns
 
-#### Layer Structure (4-layer system)
+#### Layer Structure (5 layers, referenced by name via `#define`)
 
 ```c
-Layer 0: "Rizvi" (base QWERTY with homerow mods)
-Layer 1: "NUMBER" (numbers, Bluetooth, media controls)
-Layer 2: "SYMBOL" (symbols, mouse controls, special functions)
-Layer 3: "Fn" (function keys, system controls, bootloader access)
+BASE 0: "Rizvi"  (base QWERTY with homerow mods)
+CAPS 1: "CAPS"   (shifted letters; Space/Enter/Esc/, . / ' exit via &cx; toggled by double-tap Shift)
+NUM  2: "NUMBER" (numbers, Bluetooth, RGB, window snapping)
+SYM  3: "SYMBOL" (symbols, mouse buttons, media)
+FN   4: "Fn"     (function keys, joystick mouse, bootloader/reset)
 ```
 
-#### Homerow Modifications with Positional Awareness
+CAPS deliberately sits directly above BASE so NUM/SYM/FN still override it. It replaces the old Caps Word + display-overlay trick, which drifted out of sync (Caps Word ended on Space, the overlay did not) and disabled all `layers = <0>` combos while stuck on.
+
+#### Key positions (48 total, verified against `default_transform`)
+
+```
+ 0  1  2  3  4  5      6       7  8  9 10 11 12
+13 14 15 16 17 18  19 20 21   22 23 24 25 26 27
+28 29 30 31 32 33  34    35   36 37 38 39 40 41
+         42 43 44              45 46 47
+```
+
+- 34 = encoder click. Joystick: 6 = UP, 19/20/21 = LEFT/CENTER/RIGHT, 35 = DOWN. Thumbs = 42–47.
 
 ```c
-#define KEYS_L 0 1 2 3 4 5 13 14 15 16 17 18 28 29 30 31 32 33 34  // Left hand keys (all left side positions)
-#define KEYS_R 6 7 8 9 10 11 12 19 20 21 22 23 24 25 26 27 35 36 37 38 39 40 41  // Right hand keys (all right side positions)
-#define THUMBS 34 36 37 38 39 40 41  // All thumb keys (including space bar at 39)
-#define POINTING 6 19 20 21 35  // Joystick cluster: UP, LEFT, CENTER, RIGHT, DOWN
+#define KEYS_L 0 1 2 3 4 5 13 14 15 16 17 18 28 29 30 31 32 33 34
+#define KEYS_R 7 8 9 10 11 12 22 23 24 25 26 27 36 37 38 39 40 41
+#define THUMBS 42 43 44 45 46 47
+#define POINTING 6 19 20 21 35
 ```
 
-- Uses `MAKE_HRM` macro to generate position-aware hold-tap behaviors
+- Uses `MAKE_HRM` / `MAKE_HRM_SHIFT` macros to generate position-aware hold-tap behaviors
 - Left/right hand mods trigger only on opposite hand keys + thumbs + pointing device
 
 #### Pointing Device Integration
@@ -61,7 +74,7 @@ Layer 3: "Fn" (function keys, system controls, bootloader access)
 
 ### Module Dependencies
 
-- **eyelash_corne**: Hardware board definition (external GitHub module)
+- **eyelash_corne**: no longer pulled from upstream — the board lives in `boards/arm/eyelash_corne/` in this repo
 - **zmk-nice-oled** (`mctechnology17`): Display widget module; the **left/central** half uses the `nice_epaper` shield (`CONFIG_NICE_EPAPER_ON=y`)
 - **hammerbeam-slideshow** (`GPeye`): Static image slideshow on the **right/peripheral** half
 - **zmk**: Main ZMK firmware (pinned to `v0.3.0` in `config/west.yml`)
@@ -70,17 +83,17 @@ Layer 3: "Fn" (function keys, system controls, bootloader access)
 
 ### Keymap Patterns
 
-1. **Combo Definitions**: Use `key-positions` with physical matrix positions, not logical keys
+1. **Combo Definitions**: Use the `COMBO(name, binding, positions)` macro (150 ms `require-prior-idle-ms`, so letter rolls don't misfire). Use `COMBO_FAST` only for combos needed mid-typing on pairs that never occur in words (Enter, Tab, Delete). Both are active on `BASE CAPS`. Do not remove a combo just because a home-row mod could produce the same shortcut: left-hand combos (Ctrl+D, F2, copy/paste/undo/redo, ...) exist for one-handed use with the right hand on the mouse, where an HRM cannot help (HRMs only resolve as holds against the opposite hand). Some right-hand combos are stacked with a held HRM on the other hand (e.g. hold D + O+P = Ctrl+Shift+P).
 2. **Sensor Bindings**: Different per layer (scroll, volume, brightness, workspace switching)
-3. **Macro Structure**: Alt-Tab uses key toggle `&kt` for persistent modifier state
+3. **Bluetooth clear**: wrapped in `&bt_hold` (1 s hold, tap does nothing) so a stray press can't wipe pairings
 4. **RGB Controls**: Centralized in NUMBER layer with full brightness/color/effect control
 
 ### Configuration Constants
 
 ```c
 #define ZMK_POINTING_DEFAULT_MOVE_VAL 1200  // Mouse movement sensitivity
-#define ZMK_POINTING_DEFAULT_SCRL_VAL 40    // Scroll wheel sensitivity
-#define QUICK_TAP_MS 175                    // Homerow mod quick-tap threshold
+#define ZMK_POINTING_DEFAULT_SCRL_VAL 700   // Scroll wheel sensitivity
+#define QUICK_TAP_MS 300                    // Homerow mod quick-tap threshold
 ```
 
 ### Windows-Optimized Keybindings
@@ -104,7 +117,7 @@ There are **two** coordinate spaces:
 
 ### Key gotchas
 
-- **`MODIFIERS_INDICATORS_FIXED` is canvas-drawn, NOT an LVGL object.** Icons are placed at portrait `(base_x + i×16, base_y)` in HOR mode. Since portrait X is 0–67, `base_x + 3×16 ≤ 67` → `base_x ≤ 19`. The module’s ePaper default of `X=62` is therefore broken for HOR (icon 2–4 all off-canvas). **Use `FIXED_VER` with CENTER alignment instead** — the source hard-codes portrait positions `(27, 62/78/94/110)` which are all within bounds and produce a physical horizontal row.
+- **`MODIFIERS_INDICATORS_FIXED` is canvas-drawn, NOT an LVGL object.** Icons are placed at portrait `(base_x + i×16, base_y)` in HOR mode. Since portrait X is 0–67, `base_x + 3×16 ≤ 67` → `base_x ≤ 19`. The module’s ePaper default of `X=62` is therefore broken for HOR (icon 2–4 all off-canvas). **Use `FIXED_VER` instead.** CENTER (hardcoded portrait `(27, 62/78/94/110)`) works but overlapped the raw HID text; the current setting is `VER` + `ALIGN_RIGHT`.
 - **Module defaults all coexist poorly on 160×68.** Enabling everything overlaps widgets — this is the “everything in the wrong place” chaos, NOT a RAM/perf problem. Curate a minimal subset.
 - **The layer-name font is hardcoded** (`layer.c` → `pixel_operator_mono_16`); there is NO Kconfig to enlarge it.
 - **Battery labels**: `CONFIG_..._CENTRAL_SHOW_BATTERY_PERIPHERAL_ALL=y` shows both halves AND suppresses the hardcoded “SIG” label; requires `CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_PROXY=y`.
@@ -130,8 +143,10 @@ There are **two** coordinate spaces:
 | ------------- | ------------------------------------ | ----------------------------------------------------------------- |
 | X≈13          | Layer name (largest font)            | canvas, portrait `0,146`                                          |
 | X≈30          | BT profile number (small)            | `PROFILE_BIG=n`; fine-tune with tiny `PROFILE_CUSTOM_Y` nudges    |
-| X=49/65/81/97 | Modifiers `⊞ ⇧ Alt ⌃` horizontal row | canvas VER CENTER (hardcoded portrait `27,62–110`), physical Y=27 |
-| X≈140         | Battery `L% R%` (no labels)          | canvas, portrait `26,19`                                          |
+| X=49/65/81/97 | Modifiers `⊞ ⇧ Alt ⌃` horizontal row | canvas VER **ALIGN_RIGHT** (hardcoded `base_x = 52`; CENTER overlapped the raw HID column) |
+| —             | Raw HID rows                          | Weather 62, Time 74, Volume 86, Media 98                          |
+| —             | WPM Bongo Cat                         | enabled; Luna off                                                 |
+| X≈140         | Battery (central only, "SIG" label)  | canvas, portrait `26,19`; `PERIPHERAL_ALL=n`                      |
 | X≈159         | Output / signal (BT/USB)             | canvas, portrait `49,0`                                           |
 
 ### ePaper default positions (portrait canvas X,Y — from Kconfig.defconfig)

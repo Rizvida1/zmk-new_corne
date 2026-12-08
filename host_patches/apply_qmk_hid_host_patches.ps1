@@ -1,5 +1,5 @@
 param(
-    [string]$QmkHostRoot = "C:\Users\RabR\dev\qmk-hid-host"
+    [string]$QmkHostRoot = (Join-Path $env:USERPROFILE "dev\qmk-hid-host")
 )
 
 $ErrorActionPreference = "Stop"
