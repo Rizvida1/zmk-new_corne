@@ -75,6 +75,17 @@ foreach ($proc in $running) {
 Copy-Item $builtExe (Join-Path $InstallRoot "zmk-hid-host.silent.exe") -Force
 Write-Host "Installed zmk-hid-host.silent.exe to $InstallRoot"
 
+$installedExe = Join-Path $InstallRoot "zmk-hid-host.silent.exe"
+
+# Start with Windows (HKCU Run). Turn off from the tray menu if unwanted.
+Start-Process -FilePath $installedExe -ArgumentList "--install-autostart" -Wait
+Write-Host "Start with Windows: on"
+
+# The app finds its config next to the exe, so no arguments are needed.
+if ($relaunchCommandLines.Count -eq 0) {
+    $relaunchCommandLines = @("`"$installedExe`"")
+}
+
 # Relaunch from the install folder, where the json config lives.
 foreach ($commandLine in $relaunchCommandLines) {
     $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{

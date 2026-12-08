@@ -1,27 +1,37 @@
-use std::process::Command;
+use std::os::windows::process::CommandExt;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use tokio::sync::broadcast;
 
 use crate::data_type::DataType;
+use crate::status;
 
 use super::_base::Provider;
 
+/// Hides the console window that curl.exe would otherwise flash on screen.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 fn get_weather(url: &str) -> Option<i8> {
-    let output = Command::new("curl").args(["-s", url]).output();
+    let output = Command::new("curl")
+        .args(["-s", "-f", "--max-time", "15", url])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 
     if let Ok(output) = output {
         if output.status.success() {
-            let temp_str = String::from_utf8_lossy(&output.stdout);
-            let temp_str = temp_str.trim(); // remove newline
-            let temp_str = temp_str.replace(['+', '°', 'C'], "");
-            if let Ok(temp) = temp_str.parse::<i8>() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let text = text.trim().replace(['+', '°', 'C', 'F'], "");
+            if let Ok(temp) = text.trim().parse::<i8>() {
                 tracing::info!("Weather Provider got temperature: {}", temp);
                 return Some(temp);
             }
+            tracing::warn!("Weather Provider: unexpected reply {:?}", text);
         }
     }
-    tracing::error!("Weather Provider failed to get weather");
+    tracing::warn!("Weather Provider failed to get weather");
     None
 }
 
@@ -57,25 +67,27 @@ impl Provider for WeatherProvider {
         let is_started = self.is_started.clone();
         let url = self.url.clone();
         std::thread::spawn(move || {
-            let mut last_weather: Option<i8> = None;
             loop {
                 if !is_started.load(Relaxed) {
                     break;
                 }
 
-                if let Some(weather) = get_weather(&url) {
-                    if last_weather != Some(weather) {
-                        last_weather = Some(weather);
+                // Always send after a (re)start: the keyboard forgets it on reconnect.
+                let wait_secs = match get_weather(&url) {
+                    Some(weather) => {
+                        status::with(|s| s.temperature = Some(weather));
                         send_data(&weather, &host_to_device_sender);
+                        15 * 60
                     }
-                }
+                    None => 2 * 60,
+                };
 
-                // Update every 15 minutes
-                for _ in 0..(15 * 60) {
+                // 200 ms steps: a restart waits 700 ms, so the old thread must notice.
+                for _ in 0..wait_secs * 5 {
                     if !is_started.load(Relaxed) {
                         break;
                     }
-                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    std::thread::sleep(std::time::Duration::from_millis(200));
                 }
             }
 

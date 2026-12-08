@@ -1,174 +1,71 @@
+//! Now-playing info from Windows media sessions (Spotify, browsers, ...).
+//!
+//! The result goes into `status::State.media`; the status line decides when
+//! it is shown. This polls every 500 ms instead of using WinRT events: events
+//! did not fire reliably for every app, and handlers piled up each time the
+//! session changed.
+
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
-use windows::{
-    Foundation::{EventRegistrationToken, TypedEventHandler},
-    Media::Control::{
-        GlobalSystemMediaTransportControlsSession, GlobalSystemMediaTransportControlsSessionManager,
-        GlobalSystemMediaTransportControlsSessionPlaybackStatus,
-    },
+use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSession, GlobalSystemMediaTransportControlsSessionManager,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 
-use crate::data_type::DataType;
+use crate::status;
 
 use super::super::_base::Provider;
 
-fn get_manager() -> Result<GlobalSystemMediaTransportControlsSessionManager, ()> {
-    return GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
-        .and_then(|manager| manager.get())
-        .map_err(|e| tracing::error!("Can not get Session Manager: {}", e));
+/// Clear the line after this long paused.
+const PAUSED_CLEAR_AFTER: Duration = Duration::from_secs(10 * 60);
+const ARTIST_CHARS: usize = 4;
+const TITLE_CHARS: usize = 4;
+
+fn get_manager() -> Option<GlobalSystemMediaTransportControlsSessionManager> {
+    GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+        .and_then(|op| op.get())
+        .map_err(|e| tracing::error!("Media: can not get session manager: {}", e))
+        .ok()
 }
 
-struct MediaState {
-    sent_title: String,
-}
-
-const MEDIA_ARTIST_MAX_CHARS: usize = 4;
-const MEDIA_TITLE_MAX_CHARS: usize = 4;
-
-fn sanitize_media_text(text: &str) -> String {
-    text.chars()
-        .map(|c| {
-            if c == '\r' || c == '\n' || c == '\t' {
-                ' '
-            } else if c.is_ascii() {
-                c
-            } else {
-                ' '
-            }
-        })
-        .collect::<String>()
-        .trim()
-        .to_string()
-}
-
-fn status_prefix(session: &GlobalSystemMediaTransportControlsSession) -> &'static str {
-    let status = session
-        .GetPlaybackInfo()
-        .and_then(|info| info.PlaybackStatus())
-        .unwrap_or(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed);
-
-    if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing {
-        ">"
-    } else if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused {
-        "|"
-    } else {
-        " "
+fn read_session(session: &GlobalSystemMediaTransportControlsSession) -> Option<(Status, String, String)> {
+    let playback = session.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).unwrap_or(Status::Closed);
+    let props = session.TryGetMediaPropertiesAsync().and_then(|op| op.get()).ok()?;
+    let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+    let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
+    if artist.is_empty() && title.is_empty() {
+        return None;
     }
+    Some((playback, artist, title))
 }
 
-fn status_prefix_byte(session: &GlobalSystemMediaTransportControlsSession) -> u8 {
-    status_prefix(session).as_bytes()[0]
-}
-
-fn send_media_title_with_lead(
-    lead_byte: u8,
-    payload: &str,
-    data_sender: &broadcast::Sender<Vec<u8>>,
-) {
-    let mut data = payload.as_bytes().to_vec();
-    data.truncate(10);
-    data.insert(0, lead_byte);
-    data.insert(0, DataType::MediaTitle as u8);
-    if let Err(e) = data_sender.send(data) {
-        tracing::error!("Can not send media title data: {}", e);
-    }
-
-    std::thread::sleep(std::time::Duration::from_millis(10));
-}
-
-fn sync_and_send(session: &GlobalSystemMediaTransportControlsSession, state: &Mutex<MediaState>, data_sender: &broadcast::Sender<Vec<u8>>) {
-    if let Some((artist, title)) = get_media_data(session) {
-        let clean_artist = sanitize_media_text(&artist);
-        let clean_title = sanitize_media_text(&title);
-        let artist_line: String = clean_artist.chars().take(MEDIA_ARTIST_MAX_CHARS).collect();
-        let title_line: String = clean_title.chars().take(MEDIA_TITLE_MAX_CHARS).collect();
-        let top_line = if artist_line.is_empty() {
-            "----".to_string()
-        } else {
-            format!("{:<4}", artist_line)
-        };
-        let bottom_line = if title_line.is_empty() {
-            "-".to_string()
-        } else {
-            title_line
-        };
-        let display_title_payload = format!("{}\n{:<4}", top_line, bottom_line);
-        let lead = status_prefix_byte(session);
-        let display_title_state = format!("{}{}", lead as char, display_title_payload);
-        let mut state = state.lock().unwrap();
-
-        if state.sent_title != display_title_state {
-            send_media_title_with_lead(lead, &display_title_payload, data_sender);
-            state.sent_title = display_title_state;
-        }
-    }
-}
-
-fn handle_session(
-    session: &GlobalSystemMediaTransportControlsSession,
-    state: &Arc<Mutex<MediaState>>,
-    data_sender: &broadcast::Sender<Vec<u8>>,
-) -> Option<EventRegistrationToken> {
-    sync_and_send(session, state, data_sender);
-
-    let data_sender_playback = data_sender.clone();
-    let state_playback = state.clone();
-    let playback_handler = &TypedEventHandler::new(move |_session: &Option<GlobalSystemMediaTransportControlsSession>, _| {
-        if let Some(session) = _session.as_ref() {
-            sync_and_send(session, &state_playback, &data_sender_playback);
-        }
-        Ok(())
-    });
-    let _ = session
-        .PlaybackInfoChanged(playback_handler)
-        .map_err(|e| tracing::error!("Can not register PlaybackInfoChanged callback: {}", e));
-
-    let data_sender = data_sender.clone();
-    let state = state.clone();
-    let session_handler = &TypedEventHandler::new(move |_session: &Option<GlobalSystemMediaTransportControlsSession>, _| {
-        if let Some(session) = _session.as_ref() {
-            sync_and_send(session, &state, &data_sender);
-        }
-
-        Ok(())
-    });
-
-    return session
-        .MediaPropertiesChanged(session_handler)
-        .map_err(|e| tracing::error!("Can not register MediaPropertiesChanged callback: {}", e))
-        .ok();
-}
-
-fn get_media_data(session: &GlobalSystemMediaTransportControlsSession) -> Option<(String, String)> {
-    if let Ok(media_properties) = session
-        .TryGetMediaPropertiesAsync()
-        .and_then(|x| x.get())
-        .map_err(|e| tracing::error!("Can not get media properties: {}", e))
-    {
-        let artist = media_properties.Artist().unwrap_or_default().to_string();
-        let title = media_properties.Title().unwrap_or_default().to_string();
-
-        if !artist.is_empty() || !title.is_empty() {
-            return Some((artist, title));
-        }
-    }
-
-    None
+fn format_media(playing: bool, artist: &str, title: &str) -> (u8, String, String) {
+    let artist = status::to_display_ascii(artist);
+    let title = status::to_display_ascii(title);
+    let top: String = artist.chars().take(ARTIST_CHARS).collect();
+    let bottom: String = title.chars().take(TITLE_CHARS).collect();
+    let top = if top.is_empty() { "----".to_string() } else { top };
+    let lead = if playing { b'>' } else { b'|' };
+    let readable = match (artist.is_empty(), title.is_empty()) {
+        (false, false) => format!("{} - {}", artist, title),
+        (true, _) => title.clone(),
+        (_, true) => artist.clone(),
+    };
+    let readable = format!("{} {}", if playing { "Playing:" } else { "Paused:" }, readable);
+    (lead, format!("{:<4}\n{}", top, bottom), readable)
 }
 
 pub struct MediaProvider {
-    data_sender: broadcast::Sender<Vec<u8>>,
     is_started: Arc<AtomicBool>,
 }
 
 impl MediaProvider {
-    pub fn new(data_sender: broadcast::Sender<Vec<u8>>) -> Box<dyn Provider> {
-        let provider = MediaProvider {
-            data_sender,
+    pub fn new(_data_sender: broadcast::Sender<Vec<u8>>) -> Box<dyn Provider> {
+        Box::new(MediaProvider {
             is_started: Arc::new(AtomicBool::new(false)),
-        };
-        return Box::new(provider);
+        })
     }
 }
 
@@ -176,64 +73,37 @@ impl Provider for MediaProvider {
     fn start(&self) {
         tracing::info!("Media Provider started");
         self.is_started.store(true, Relaxed);
-        let data_sender = self.data_sender.clone();
         let is_started = self.is_started.clone();
         std::thread::spawn(move || {
-            let mut session_token: Option<EventRegistrationToken> = None;
+            let Some(manager) = get_manager() else { return };
+            let mut paused_since: Option<Instant> = None;
 
-            if let Ok(manager) = get_manager() {
-                let state = Arc::new(Mutex::new(MediaState {
-                    sent_title: String::new(),
-                }));
-
-                if let Some(session) = manager.GetCurrentSession().ok() {
-                    session_token = handle_session(&session, &state, &data_sender);
-                }
-
-                let handler_state = state.clone();
-                let handler_data_sender = data_sender.clone();
-                let handler = TypedEventHandler::new(move |_manager: &Option<GlobalSystemMediaTransportControlsSessionManager>, _| {
-                    if let Some(session) = _manager.as_ref().unwrap().GetCurrentSession().ok() {
-                        if let Some(token) = session_token {
-                            let _ = session.RemoveMediaPropertiesChanged(token);
-                        }
-
-                        session_token = handle_session(&session, &handler_state, &handler_data_sender);
+            while is_started.load(Relaxed) {
+                let media = manager.GetCurrentSession().ok().and_then(|s| read_session(&s));
+                let next = match media {
+                    Some((Status::Playing, artist, title)) => {
+                        paused_since = None;
+                        Some(format_media(true, &artist, &title))
                     }
-
-                    Ok(())
-                });
-
-                let manager_token = manager
-                    .CurrentSessionChanged(&handler)
-                    .map_err(|e| tracing::error!("Can not register CurrentSessionChanged callback: {}", e));
-
-                // Poll as a robustness fallback: WinRT's PlaybackInfoChanged event does not
-                // fire reliably for every play/pause transition on every media app, which was
-                // causing the on-screen status prefix to get stuck (e.g. stuck on "Playing").
-                // Re-sync the current session's status/title once a second regardless of events.
-                let mut tick: u32 = 0;
-                loop {
-                    if !is_started.load(Relaxed) {
-                        break;
-                    }
-
-                    if tick % 10 == 0 {
-                        if let Some(session) = manager.GetCurrentSession().ok() {
-                            sync_and_send(&session, &state, &data_sender);
+                    Some((Status::Paused, artist, title)) => {
+                        let since = *paused_since.get_or_insert_with(Instant::now);
+                        if since.elapsed() < PAUSED_CLEAR_AFTER {
+                            Some(format_media(false, &artist, &title))
+                        } else {
+                            None
                         }
                     }
-                    tick = tick.wrapping_add(1);
-
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
-
-                if let Ok(token) = manager_token {
-                    let _ = manager.RemoveCurrentSessionChanged(token);
-                }
-
-                tracing::info!("Media Provider stopped");
+                    _ => {
+                        paused_since = None;
+                        None
+                    }
+                };
+                status::with(|s| s.media = next);
+                std::thread::sleep(Duration::from_millis(500));
             }
+
+            status::with(|s| s.media = None);
+            tracing::info!("Media Provider stopped");
         });
     }
 
