@@ -55,7 +55,7 @@ Code: `src/art_screen.c`. Same portrait layout and theme as the left.
   sand or wake Life meanwhile. The time comes from Glance's companion app
   (report `0xB2`; lead time: `countdownMinutes` in its settings). The left
   half passes it on over the split link (`CONFIG_GLANCE_RELAY_MEETING`) by
-  calling the behavior `hourglass` (node in `rizvi_view.overlay`, binding
+  calling the behavior `hrglass` (node in `rizvi_view.overlay`, binding
   in `dts/bindings/`). With no update for 90 s, for example when the app is
   closed, the pictures come back.
 - The picture and sand are written straight into the landscape canvas;

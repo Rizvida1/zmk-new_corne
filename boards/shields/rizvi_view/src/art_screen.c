@@ -28,7 +28,7 @@
  *
  * Meeting hourglass: the companion app (zmk-glance host) knows your Outlook
  * meetings; the left half passes the countdown on to the behavior
- * "hourglass" below. In the last 15 minutes before a meeting the picture
+ * "hrglass" below. In the last 15 minutes before a meeting the picture
  * dissolves into an hourglass whose sand runs through the neck one grain at
  * a time, timed so the top is empty when the meeting starts. Then it fills
  * again and runs for the length of the meeting. The keys pause sand and Life

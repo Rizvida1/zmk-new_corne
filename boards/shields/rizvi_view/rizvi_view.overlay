@@ -25,7 +25,7 @@
  * CONFIG_GLANCE_RELAY_MEETING_BEHAVIOR. */
 / {
     behaviors {
-        hourglass: hourglass {
+        hrglass: hrglass {
             compatible = "zmk,behavior-rizvi-hourglass";
             #binding-cells = <0>;
         };
