@@ -6,15 +6,15 @@
  * Rows, top to bottom (y in portrait pixels):
  *
  *   2   connection icon, five Bluetooth profile dots
- *   15  battery: L and R, percentage and a thin bar each; a bolt instead
+ *   14  battery: L and R, percentage and a thin bar each; a bolt instead
  *       while charging (left: on USB power; right: reads 100)
- *   35  layer name in a rounded block, with layer pips; inverted = Caps Lock
- *   74  play/pause icon on the left, weather icon and temperature right
- *   91  day strip: today's meetings on a work-day timeline, a tick at now
- *   98  status line from the companion app, 3 lines x 10 characters
- *   133 speaker icon (x when muted) and volume bar, with the number for
+ *   34  layer name in a rounded block, with layer pips; inverted = Caps Lock
+ *   69  play/pause icon on the left, weather icon and temperature right
+ *   87  day strip: today's meetings on a work-day timeline, a tick at now
+ *   95  status line from the companion app, 3 lines x 10 characters, 12 px apart
+ *   132 speaker icon (x when muted) and volume bar, with the number for
  *       2 s after a change
- *   145 modifiers in home-row order: Win, Alt, Shift, Ctrl
+ *   144 modifiers in home-row order: Win, Alt, Shift, Ctrl
  *
  * Companion app data (raw HID, 32-byte reports, first byte = type):
  *   0xAB volume  [AB, percent, muted]
@@ -284,14 +284,14 @@ static void draw_battery(lv_obj_t *c, const struct state *s) {
     const int colw = (CW - 3) / 2; /* 29 px each, 3 px between */
     for (int i = 0; i < 2; i++) {
         int x = X0 + i * (colw + 3);
-        text(c, x, 15, colw, SMALL, FG, LV_TEXT_ALIGN_LEFT, side[i]);
+        text(c, x, 14, colw, SMALL, FG, LV_TEXT_ALIGN_LEFT, side[i]);
         /* Left: on USB power. Right: it cannot tell the left half that it
          * charges, but it reads 100 while it does, so 100 shows the bolt
          * (also for a while after unplugging a full battery). */
         bool charging = i == 0 ? s->charging : s->bat_known[1] && s->bat[1] >= 100;
         if (charging) {
-            ICON(c, x + colw - icon_w(ICON_BOLT), 16, ICON_BOLT, FG);
-            dots_h(c, x, 27, colw, 1, FG);
+            ICON(c, x + colw - icon_w(ICON_BOLT), 15, ICON_BOLT, FG);
+            dots_h(c, x, 26, colw, 1, FG);
             continue;
         }
         char pct[6] = "--";
@@ -299,13 +299,13 @@ static void draw_battery(lv_obj_t *c, const struct state *s) {
             /* "100" alone: "100%" would not fit beside the label. */
             snprintf(pct, sizeof(pct), s->bat[i] >= 100 ? "%u" : "%u%%", s->bat[i]);
         }
-        text(c, x, 15, colw, SMALL, FG, LV_TEXT_ALIGN_RIGHT, pct);
-        bar(c, x, 26, colw, 2, s->bat_known[i] ? s->bat[i] : 0, FG);
+        text(c, x, 14, colw, SMALL, FG, LV_TEXT_ALIGN_RIGHT, pct);
+        bar(c, x, 25, colw, 2, s->bat_known[i] ? s->bat[i] : 0, FG);
     }
 }
 
 static void draw_layer(lv_obj_t *c, const struct state *s) {
-    const int y = 35, h = 32;
+    const int y = 34, h = 28;
     lv_color_t ink = FG;
     if (s->caps) {
         fill(c, X0, y, CW, h, FG, 5);
@@ -316,7 +316,7 @@ static void draw_layer(lv_obj_t *c, const struct state *s) {
     if (text_w(font, s->layer_name) > CW - 6) {
         font = &lv_font_montserrat_14;
     }
-    text(c, X0, y + 4, CW, font, ink, LV_TEXT_ALIGN_CENTER, s->layer_name);
+    text(c, X0, y + 3, CW, font, ink, LV_TEXT_ALIGN_CENTER, s->layer_name);
 
     /* One pip per layer: the active one solid, the others a hairline. */
     const int n = MIN(ZMK_KEYMAP_LAYERS_LEN, 6), pw = 8, gap = 3;
@@ -332,9 +332,9 @@ static void draw_layer(lv_obj_t *c, const struct state *s) {
 
 static void draw_status(lv_obj_t *c, const struct state *s) {
     for (int i = 0; i < 3; i++) {
-        int y = 98 + i * 11;
+        int y = 95 + i * 12;
         if (i == 0 && (s->status_flags & STATUS_ALERT) && s->status[0][0]) {
-            fill(c, X0, y - 1, CW, 11, FG, 2);
+            fill(c, X0, y - 1, CW, 12, FG, 2);
             text(c, X0 + 1, y, CW - 1, SMALL, BG, LV_TEXT_ALIGN_LEFT, s->status[0]);
         } else {
             text(c, X0, y, CW, SMALL, FG, LV_TEXT_ALIGN_LEFT, s->status[i]);
@@ -343,18 +343,18 @@ static void draw_status(lv_obj_t *c, const struct state *s) {
 }
 
 static void draw_volume(lv_obj_t *c, const struct state *s) {
-    ICON(c, X0, 133, ICON_SPEAKER, FG);
+    ICON(c, X0, 132, ICON_SPEAKER, FG);
     if (s->muted) {
-        ICON(c, X0 + 5, 135, ICON_X, FG);
+        ICON(c, X0 + 5, 134, ICON_X, FG);
     }
     int w = CW - 10;
     if (s->volume_number) {
         char n[4];
         snprintf(n, sizeof(n), "%u", s->volume);
-        text(c, X1 - 18, 132, 18, SMALL, FG, LV_TEXT_ALIGN_RIGHT, n);
+        text(c, X1 - 18, 131, 18, SMALL, FG, LV_TEXT_ALIGN_RIGHT, n);
         w -= 21;
     }
-    bar(c, X0 + 10, 135, w, 3, s->volume, FG);
+    bar(c, X0 + 10, 134, w, 3, s->volume, FG);
 }
 
 static bool day_busy(const struct state *s, int i) {
@@ -363,9 +363,10 @@ static bool day_busy(const struct state *s, int i) {
 
 /* Today's meetings, one pixel column per slot: solid still to come, hollow
  * already over. A meeting under way is hollow up to the now tick and solid
- * after it. A dotted track marks the rest of the day. */
+ * after it. The track is solid for the part of the day already over and
+ * dotted for the rest, so the strip always spans the full width. */
 static void draw_day(lv_obj_t *c, const struct state *s) {
-    const int x0 = X0 + 1, y = 92;
+    const int x0 = X0 + 1, y = 88;
     bool any = s->day_now < DAY_COLS;
     for (int i = 0; i < DAY_COLS && !any; i++) {
         any = day_busy(s, i);
@@ -377,7 +378,7 @@ static void draw_day(lv_obj_t *c, const struct state *s) {
         int x = x0 + i;
         bool past = s->day_now == DAY_AFTER || (s->day_now < DAY_COLS && i < s->day_now);
         if (!day_busy(s, i)) {
-            if (!past && i % 2 == 0) {
+            if (past || i % 2 == 0) {
                 lv_canvas_set_px_color(c, x, y + 1, FG);
             }
         } else if (!past) {
@@ -398,22 +399,22 @@ static void draw_day(lv_obj_t *c, const struct state *s) {
 /* Row under the layer block: play/pause on the left, weather on the right. */
 static void draw_media_weather(lv_obj_t *c, const struct state *s) {
     if (s->status_flags & STATUS_PLAYING) {
-        ICON(c, X0, 79, ICON_PLAY, FG);
+        ICON(c, X0, 73, ICON_PLAY, FG);
     } else if (s->status_flags & STATUS_PAUSED) {
-        ICON(c, X0, 79, ICON_PAUSE, FG);
+        ICON(c, X0, 73, ICON_PAUSE, FG);
     }
     if (!s->temp_known) {
         return;
     }
 
     const char *const *art = NULL;
-    int art_h = 0, art_y = 79;
+    int art_h = 0, art_y = 73;
     switch (s->weather) {
     case WX_SUN:
         art = ICON_SUN, art_h = ARRAY_SIZE(ICON_SUN);
         break;
     case WX_CLOUD:
-        art = ICON_CLOUD, art_h = ARRAY_SIZE(ICON_CLOUD), art_y = 81;
+        art = ICON_CLOUD, art_h = ARRAY_SIZE(ICON_CLOUD), art_y = 75;
         break;
     case WX_RAIN:
         art = ICON_RAIN, art_h = ARRAY_SIZE(ICON_RAIN);
@@ -436,10 +437,10 @@ static void draw_media_weather(lv_obj_t *c, const struct state *s) {
         icon(c, x, art_y, art, art_h, FG);
         x += art_w;
     }
-    text(c, x, 75, X1 - x, big, FG, LV_TEXT_ALIGN_LEFT, t);
+    text(c, x, 69, X1 - x, big, FG, LV_TEXT_ALIGN_LEFT, t);
     x += text_w(big, t) + 1;
-    ICON(c, x, 78, ICON_DEGREE, FG);
-    text(c, x + 4, 79, X1 - x - 4, SMALL, FG, LV_TEXT_ALIGN_LEFT, "C");
+    ICON(c, x, 72, ICON_DEGREE, FG);
+    text(c, x + 4, 73, X1 - x - 4, SMALL, FG, LV_TEXT_ALIGN_LEFT, "C");
 }
 
 static void draw_mods(lv_obj_t *c, const struct state *s) {
@@ -453,7 +454,7 @@ static void draw_mods(lv_obj_t *c, const struct state *s) {
         {MOD_LSFT, MOD_SHIFT, 7, ARRAY_SIZE(MOD_SHIFT)},
         {MOD_LCTL, MOD_CTRL, 7, ARRAY_SIZE(MOD_CTRL)},
     };
-    const int bw = 14, bh = 15, gap = 2, y = 145;
+    const int bw = 14, bh = 15, gap = 2, y = 144;
     for (int i = 0; i < 4; i++) {
         int x = X0 + i * (bw + gap);
         bool on = s->mods & mods[i].bit;
@@ -485,9 +486,9 @@ static void draw(void) {
     fill(canvas, 0, 0, BUF, BUF, BG, 0);
     draw_connection(canvas, &s);
     draw_battery(canvas, &s);
-    dots_h(canvas, X0, 31, CW, 2, FG);
+    dots_h(canvas, X0, 30, CW, 2, FG);
     draw_layer(canvas, &s);
-    dots_h(canvas, X0, 70, CW, 2, FG);
+    dots_h(canvas, X0, 65, CW, 2, FG);
     if (s.host) {
         draw_media_weather(canvas, &s);
         draw_day(canvas, &s);
