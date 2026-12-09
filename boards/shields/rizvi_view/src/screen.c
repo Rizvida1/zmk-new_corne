@@ -7,7 +7,7 @@
  *
  *   2   connection icon, five Bluetooth profile dots
  *   14  battery: L and R, percentage and a thin bar each; a bolt instead
- *       while charging (left: on USB power; right: reads 100)
+ *       of the left percentage while that half is on USB power
  *   34  layer name in a rounded block, with layer pips; inverted = Caps Lock
  *   69  play/pause icon on the left, weather icon and temperature right
  *   87  day strip: today's meetings on a work-day timeline, a tick at now
@@ -285,10 +285,10 @@ static void draw_battery(lv_obj_t *c, const struct state *s) {
     for (int i = 0; i < 2; i++) {
         int x = X0 + i * (colw + 3);
         text(c, x, 14, colw, SMALL, FG, LV_TEXT_ALIGN_LEFT, side[i]);
-        /* Left: on USB power. Right: it cannot tell the left half that it
-         * charges, but it reads 100 while it does, so 100 shows the bolt
-         * (also for a while after unplugging a full battery). */
-        bool charging = i == 0 ? s->charging : s->bat_known[1] && s->bat[1] >= 100;
+        /* Left half on USB power. The right half can not tell this half that
+         * it charges, and its level while charging is not reliable enough to
+         * guess from, so it always shows a percentage. */
+        bool charging = i == 0 && s->charging;
         if (charging) {
             ICON(c, x + colw - icon_w(ICON_BOLT), 15, ICON_BOLT, FG);
             dots_h(c, x, 26, colw, 1, FG);
