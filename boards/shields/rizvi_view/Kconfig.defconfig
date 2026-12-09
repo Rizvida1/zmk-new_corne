@@ -1,0 +1,82 @@
+# Custom status screen for the left (central) nice!view.
+# Layout and reasons: boards/shields/rizvi_view/README.md
+
+if SHIELD_RIZVI_VIEW
+
+config ZMK_DISPLAY
+    default y
+
+config LV_Z_VDB_SIZE
+    default 100
+
+config LV_DPI_DEF
+    default 161
+
+config LV_Z_BITS_PER_PIXEL
+    default 1
+
+choice LV_COLOR_DEPTH
+    default LV_COLOR_DEPTH_1
+endchoice
+
+choice ZMK_DISPLAY_WORK_QUEUE
+    default ZMK_DISPLAY_WORK_QUEUE_DEDICATED
+endchoice
+
+choice ZMK_DISPLAY_STATUS_SCREEN
+    default ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+endchoice
+
+config LV_Z_MEM_POOL_SIZE
+    default 8192
+
+config ZMK_DISPLAY_DEDICATED_THREAD_STACK_SIZE
+    default 3072
+
+config ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+    imply RIZVI_VIEW_STATUS
+
+config RIZVI_VIEW_STATUS
+    bool "Rizvi status screen"
+    select LV_USE_CANVAS
+    select LV_USE_IMG
+    select LV_FONT_MONTSERRAT_14
+    select LV_FONT_MONTSERRAT_16
+
+config RIZVI_VIEW_LIGHT
+    bool "Light theme: dark ink on a light screen (default is dark)"
+
+# The display reads the host's Caps Lock light.
+config ZMK_HID_INDICATORS
+    default y if RIZVI_VIEW_STATUS && (!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL)
+
+# Data from the companion app (zmk-hid-host) over raw HID, USB and BLE.
+config RIZVI_VIEW_RAW_HID
+    bool "Receive status, volume and weather from the companion app"
+    default y if RIZVI_VIEW_STATUS && (!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL)
+    imply USB_DEVICE_HID
+
+if RIZVI_VIEW_RAW_HID
+
+config USB_HID_DEVICE_COUNT
+    default 2
+
+config RIZVI_VIEW_RAW_HID_USAGE_PAGE
+    hex "Raw HID usage page"
+    default 0xFF60
+
+config RIZVI_VIEW_RAW_HID_USAGE
+    hex "Raw HID usage"
+    default 0x61
+
+config RIZVI_VIEW_RAW_HID_REPORT_SIZE
+    int "Raw HID report size"
+    default 32
+
+config RIZVI_VIEW_RAW_HID_DEVICE
+    string "Raw HID device"
+    default "HID_1"
+
+endif # RIZVI_VIEW_RAW_HID
+
+endif # SHIELD_RIZVI_VIEW

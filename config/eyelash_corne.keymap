@@ -29,13 +29,12 @@
 &soft_off { hold-time-ms = <2000>; };
 
 // ── Layers ──────────────────────────────────────────────────────────
-// CAPS sits directly above BASE so NUM/SYM/FN still override it while
-// caps mode is on (e.g. typing MAX_2 works).
+// Caps is the computer's real Caps Lock (double-tap Shift), not a layer:
+// the display reads the host's Caps Lock light, so it can't drift.
 #define BASE 0
-#define CAPS 1
-#define NUM  2
-#define SYM  3
-#define FN   4
+#define NUM  1
+#define SYM  2
+#define FN   3
 
 // ── Key positions (verified against the board's matrix transform) ───
 // ┌───┬───┬───┬───┬───┬───┐            ┌───┐            ┌───┬───┬───┬───┬───┬───┐
@@ -104,7 +103,7 @@
         require-prior-idle-ms = <150>; \
         key-positions = <KEYPOS>; \
         bindings = <BINDING>; \
-        layers = <BASE CAPS>; \
+        layers = <BASE>; \
     };
 
 #define COMBO_FAST(NAME, BINDING, KEYPOS) \
@@ -112,7 +111,7 @@
         timeout-ms = <50>; \
         key-positions = <KEYPOS>; \
         bindings = <BINDING>; \
-        layers = <BASE CAPS>; \
+        layers = <BASE>; \
     };
 
 / {
@@ -137,14 +136,17 @@
             bindings = <&kp TAB>, <&kp LA(TAB)>;
         };
 
-        // Tap = Shift, double-tap = toggle CAPS layer.
+        // Tap = Shift, double-tap = Caps Lock on/off. Caps Lock stays on
+        // through Space and punctuation until the next double-tap.
+        // Holding still gives Shift: pressing another key ends the wait
+        // at once, so the 300 ms window only delays a lone tap.
         shift_caps: shift_caps {
             compatible = "zmk,behavior-tap-dance";
             display-name = "Shift/Caps";
             #binding-cells = <0>;
-            bindings = <&kp LEFT_SHIFT>, <&tog CAPS>;
+            bindings = <&kp LEFT_SHIFT>, <&kp CAPSLOCK>;
 
-            tapping-term-ms = <200>;
+            tapping-term-ms = <300>;
         };
 
         // Symbol layer center joystick: tap=Copy, 2x=Paste, 3x=Cut
@@ -173,16 +175,6 @@
             flavor = "tap-preferred";
             tapping-term-ms = <1000>;
             bindings = <&bt>, <&none>;
-        };
-
-        // Right thumb on the CAPS layer: tap = Space + leave caps,
-        // hold = FN (same timing as the stock &lt).
-        lt_cx: lt_caps_exit {
-            compatible = "zmk,behavior-hold-tap";
-            #binding-cells = <2>;
-            flavor = "tap-preferred";
-            tapping-term-ms = <200>;
-            bindings = <&mo>, <&cx>;
         };
     };
 
@@ -231,17 +223,6 @@
     };
 
     macros {
-        // Caps exit: return to BASE, then tap the given key.
-        cx: caps_exit {
-            compatible = "zmk,behavior-macro-one-param";
-            #binding-cells = <1>;
-            bindings
-                = <&macro_tap &to BASE>
-                , <&macro_param_1to1>
-                , <&macro_tap &kp MACRO_PLACEHOLDER>
-                ;
-        };
-
         // Snap window left and dismiss Snap Assist overlay with ESC.
         win_snap_left_linger: win_snap_left_linger {
             compatible = "zmk,behavior-macro";
@@ -261,29 +242,12 @@
         compatible = "zmk,keymap";
 
         default_layer {
-            display-name = "Rizvi";
+            display-name = "Base";
             bindings = <
 &tab_alt_tab      &kp Q        &kp W        &kp E         &kp R         &kp T                         &kp UP                &kp Y  &kp U         &kp I         &kp O        &kp P           &kp ESC
 &shift_caps  &hml LGUI A  &hml LALT S  &hml_shift LSHFT D  &hml LCTRL F  &kp G               &kp LEFT  &kp ENTER  &kp RIGHT  &kp H  &hmr LCTRL J  &hmr_shift RSHFT K  &hmr LALT L  &hmr LGUI SEMI  &kp SQT
 &kp LGUI     &kp Z        &kp X        &kp C         &kp V         &kp B  &mkp MCLK              &kp DOWN              &kp N  &kp M         &kp COMMA     &kp DOT      &kp FSLH        &kp ENTER
                                        &kp SPACE     &lt FN BSPC   &mo SYM                                             &mo NUM  &lt FN SPACE  &kp RCTRL
-            >;
-
-            sensor-bindings = <&scroll_encoder>;
-        };
-
-        // Caps mode: a real layer instead of Caps Word, so the "CAPS" label
-        // on the display can never disagree with what is being typed.
-        // Letters are shifted; Space / Enter / Esc / , . / ' type the key
-        // and drop back to BASE. Double-tap Shift also turns it off.
-        // Number/symbol layers still work on top of it.
-        caps_layer {
-            display-name = "CAPS";
-            bindings = <
-&trans       &kp LS(Q)        &kp LS(W)        &kp LS(E)               &kp LS(R)         &kp LS(T)               &trans              &kp LS(Y)  &kp LS(U)         &kp LS(I)               &kp LS(O)        &kp LS(P)       &cx ESC
-&trans       &hml LGUI LS(A)  &hml LALT LS(S)  &hml_shift LSHFT LS(D)  &hml LCTRL LS(F)  &kp LS(G)       &trans  &cx ENTER  &trans  &kp LS(H)  &hmr LCTRL LS(J)  &hmr_shift RSHFT LS(K)  &hmr LALT LS(L)  &hmr LGUI SEMI  &cx SQT
-&trans       &kp LS(Z)        &kp LS(X)        &kp LS(C)               &kp LS(V)         &kp LS(B)  &trans       &trans              &kp LS(N)  &kp LS(M)         &cx COMMA               &cx DOT          &cx FSLH        &cx ENTER
-                                               &cx SPACE               &trans            &trans                                      &trans     &lt_cx FN SPACE   &trans
             >;
 
             sensor-bindings = <&scroll_encoder>;

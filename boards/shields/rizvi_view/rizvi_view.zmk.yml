@@ -1,0 +1,8 @@
+file_format: "1"
+id: rizvi_view
+name: Rizvi status screen (nice!view)
+type: shield
+url: https://github.com/Rizvida1/zmk-new_corne
+requires: [nice_view_header]
+features:
+  - display

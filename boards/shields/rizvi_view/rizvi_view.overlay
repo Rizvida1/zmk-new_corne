@@ -1,0 +1,21 @@
+/*
+ * nice!view: Sharp memory LCD, 160 x 68, on the board's nice_view_spi bus.
+ * Same node as ZMK's nice_view shield.
+ */
+
+&nice_view_spi {
+    status = "okay";
+    nice_view: ls0xx@0 {
+        compatible = "sharp,ls0xx";
+        spi-max-frequency = <1000000>;
+        reg = <0>;
+        width = <160>;
+        height = <68>;
+    };
+};
+
+/ {
+    chosen {
+        zephyr,display = &nice_view;
+    };
+};
