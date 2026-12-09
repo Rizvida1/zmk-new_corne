@@ -37,12 +37,24 @@ Code: `src/art_screen.c`. Same portrait layout and theme as the left.
 - 30 pictures, each once per round in a shuffled order, a new one every
   `CONFIG_RIZVI_VIEW_ART_SECONDS` (default 30).
 - While you type, the new picture dissolves in over 8 frames through a
-  4 × 4 ordered dither. While the keyboard is idle it cuts straight over,
-  which costs one redraw instead of eight.
+  4 × 4 ordered dither. When no right-half key has been pressed for a
+  minute it cuts straight over, which costs one redraw instead of eight.
+- **Sand.** Every key pressed on the right half drops a 2 × 2 grain from
+  that key's own column (from the physical layout), so the pile shows which
+  keys you use. A grain is drawn in the opposite ink to the picture under
+  it.
+- **Game of Life.** After a minute with no right-half key, the picture
+  comes alive. Every 2 × 2 block with an edge in it, and every grain of
+  sand, becomes a cell, at 8 generations a second. It stops when it dies
+  out, settles into a loop, or after a minute, and the next picture
+  dissolves in. A key stops it at once. It runs once per pause in typing.
+- The picture and sand are written straight into the landscape canvas;
+  only the status strip is drawn with LVGL and copied in turned, so a
+  frame costs no full-screen rotation.
 - The right half has no USB stack. "On USB power" comes from the
   nRF52840's VBUS detector, read every 5 s.
 - The left half passes the Caps Lock light on to the right
-  (`ZMK_SPLIT_PERIPHERAL_HID_INDICATORS`, on by default here).
+  (`ZMK_SPLIT_PERIPHERAL_HID_INDICATORS`, set in `config/eyelash_corne.conf`).
 
 ## Changing it
 
