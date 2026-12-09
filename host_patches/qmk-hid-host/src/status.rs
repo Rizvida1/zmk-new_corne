@@ -1,12 +1,14 @@
-//! Shared state and the "smart status line".
+//! Shared state and the status line.
 //!
-//! The display has one free-text slot: the firmware's media widget (raw HID
-//! type 0xAE). It prints `lead + text` (10 bytes max) in a 68 px wide area,
-//! so the text is two lines of 4 characters: "AAAA\nTTTT".
+//! The left display (firmware shield `rizvi_view`) shows three lines of
+//! 10 characters in a 1-bit pixel font, sent as one raw HID report:
+//! `[0xB0, flags, line1[10], line2[10], line3[10]]`. Flag bit 0 draws
+//! line 1 inverted, for alerts such as MIC MUTED.
 //!
 //! Every source (media, Teams, Outlook, mic, focus timer, battery) writes
 //! into `State`. The `StatusProvider` picks the most important thing and is
-//! the only code that sends 0xAE, so sources never overwrite each other.
+//! the only code that sends the status report, so sources never overwrite
+//! each other.
 
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -17,10 +19,30 @@ use crate::config::get_config;
 use crate::data_type::DataType;
 use crate::providers::_base::Provider;
 
+/// Characters per display line (6 px per character, 62 px wide).
+pub const LINE_CHARS: usize = 10;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct TeamsState {
     pub in_meeting: bool,
     pub muted: bool,
+}
+
+/// One Outlook meeting. The subject stays in memory and only goes to the
+/// keyboard; it is never logged.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Meeting {
+    pub start: i64,
+    pub end: i64,
+    pub subject: String,
+}
+
+/// What is playing, already transliterated for the display font.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Media {
+    pub playing: bool,
+    pub title: String,
+    pub artist: String,
 }
 
 #[derive(Default)]
@@ -29,8 +51,7 @@ pub struct State {
     pub connected: i32,
     /// "USB" or "Bluetooth" for the last keyboard that connected.
     pub transport: String,
-    /// What the media source wants to show: (lead, "AAAA\nTTTT", readable).
-    pub media: Option<(u8, String, String)>,
+    pub media: Option<Media>,
     /// Set while the Teams local API is connected.
     pub teams: Option<TeamsState>,
     pub teams_api: String,
@@ -38,8 +59,8 @@ pub struct State {
     pub mic_system_muted: bool,
     /// Some app is recording from a microphone right now.
     pub mic_in_use: bool,
-    /// Upcoming meetings from Outlook as (start, end) unix seconds.
-    pub meetings: Vec<(i64, i64)>,
+    /// Meetings from Outlook in the next 14 hours.
+    pub meetings: Vec<Meeting>,
     pub focus_end: Option<SystemTime>,
     pub focus_done_until: Option<SystemTime>,
     /// Battery % of [left (central), right (peripheral)].
@@ -84,17 +105,79 @@ pub fn toggle_focus() {
     }
 }
 
-/// Whole minutes left, rounded up, so "1m" means "less than a minute".
+/// Whole minutes left, rounded up, so "1 min" means "less than a minute".
 fn minutes_until(secs: i64) -> i64 {
     (secs + 59) / 60
 }
 
-/// Picks what the display shows. Returns (lead, text, readable).
-pub fn compose(s: &mut State) -> (u8, String, String) {
+/// Word-wraps `text` into at most `max` lines of `LINE_CHARS`. Words longer
+/// than a line are split; text that does not fit is dropped.
+pub fn wrap(text: &str, max: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in text.split_whitespace() {
+        let mut word = word.to_string();
+        while !word.is_empty() {
+            let need = if cur.is_empty() { word.len() } else { cur.len() + 1 + word.len() };
+            if need <= LINE_CHARS {
+                if !cur.is_empty() {
+                    cur.push(' ');
+                }
+                cur.push_str(&word);
+                break;
+            }
+            if cur.is_empty() {
+                // Longer than a whole line: split it.
+                cur = word[..LINE_CHARS].to_string();
+                word = word[LINE_CHARS..].to_string();
+            }
+            lines.push(std::mem::take(&mut cur));
+            if lines.len() == max {
+                return lines;
+            }
+        }
+    }
+    if !cur.is_empty() && lines.len() < max {
+        lines.push(cur);
+    }
+    lines
+}
+
+fn cut(text: &str) -> String {
+    text.chars().take(LINE_CHARS).collect()
+}
+
+/// What the display shows.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Shown {
+    /// Line 1 drawn inverted.
+    pub alert: bool,
+    pub lines: [String; 3],
+    /// For the tray and the log. Never contains a meeting subject.
+    pub readable: String,
+}
+
+fn shown(alert: bool, lines: Vec<String>, readable: impl Into<String>) -> Shown {
+    let mut out: [String; 3] = Default::default();
+    for (slot, line) in out.iter_mut().zip(lines) {
+        *slot = cut(&line);
+    }
+    Shown { alert, lines: out, readable: readable.into() }
+}
+
+fn subject_or(m: Option<&Meeting>, fallback: &str) -> String {
+    match m {
+        Some(m) if !m.subject.is_empty() => m.subject.clone(),
+        _ => fallback.to_string(),
+    }
+}
+
+/// Picks what the display shows.
+pub fn compose(s: &mut State) -> Shown {
     let now = unix_now();
     let now_st = SystemTime::now();
 
-    // A finished focus session turns into a 60 s "DONE" message.
+    // A finished focus session turns into a 60 s "done" message.
     if let Some(end) = s.focus_end {
         if now_st >= end {
             s.focus_end = None;
@@ -107,68 +190,97 @@ pub fn compose(s: &mut State) -> (u8, String, String) {
         }
     }
 
-    // 1. Microphone: the costly mistake, so it wins.
-    let teams_meeting = s.teams.map(|t| t.in_meeting).unwrap_or(false);
-    if let Some(t) = s.teams {
-        if t.in_meeting && t.muted {
-            return (b'!', "MIC\nOFF".into(), "Mic muted (Teams)".into());
-        }
+    let current = s.meetings.iter().filter(|m| m.start <= now && m.end > now).min_by_key(|m| m.start);
+    let next = s.meetings.iter().filter(|m| m.start > now).min_by_key(|m| m.start);
+    let teams = s.teams.unwrap_or(TeamsState { in_meeting: false, muted: false });
+    let in_call = teams.in_meeting || s.mic_in_use;
+    let muted = (teams.in_meeting && teams.muted) || (s.mic_in_use && s.mic_system_muted);
+
+    // 1. Microphone: talking while muted is the costly mistake, so it wins.
+    if in_call && muted {
+        let mut lines = vec!["MIC MUTED".to_string()];
+        lines.extend(wrap(&subject_or(current, ""), 2));
+        return shown(true, lines, "Mic muted");
     }
-    if s.mic_in_use && s.mic_system_muted {
-        return (b'!', "MIC\nOFF".into(), "Mic muted (Windows)".into());
+    if in_call {
+        let mut lines = vec!["MIC LIVE".to_string()];
+        lines.extend(wrap(&subject_or(current, ""), 2));
+        return shown(true, lines, "In a call, mic live");
     }
 
-    // 2. Next meeting about to start (not while already in a Teams meeting).
+    // 2. Meeting about to start, or started in the last 5 minutes.
     let warn = get_config().meeting_warn_minutes() * 60;
-    if !teams_meeting {
-        let next = s.meetings.iter().filter(|(start, end)| *end > now && *start > now - 5 * 60).min_by_key(|(start, _)| *start);
-        if let Some((start, _)) = next {
-            let until = start - now;
-            if until <= 0 {
-                return (b'@', "MTG\nNOW".into(), "Meeting started".into());
-            }
-            if until <= warn {
-                let m = minutes_until(until);
-                return (b'@', format!("MTG\n{}m", m), format!("Meeting in {} min", m));
-            }
+    let starting = s.meetings.iter().filter(|m| m.end > now && m.start > now - 5 * 60).min_by_key(|m| m.start);
+    if let Some(m) = starting {
+        let until = m.start - now;
+        let mut lines = wrap(&subject_or(Some(m), "Meeting"), 2);
+        if until <= 0 {
+            lines.push("now".into());
+            return shown(true, lines, "Meeting started");
+        }
+        if until <= warn {
+            let min = minutes_until(until);
+            lines.push(format!("in {} min", min));
+            return shown(false, lines, format!("Meeting in {} min", min));
         }
     }
 
-    // 3. In a call and live: say so.
-    if teams_meeting {
-        return (b'*', "MIC\nLIVE".into(), "In a meeting, mic live".into());
-    }
-
-    // 4. Focus timer.
+    // 3. Focus timer.
     if let Some(end) = s.focus_end {
         let left = end.duration_since(now_st).map(|d| d.as_secs() as i64).unwrap_or(0);
-        let m = minutes_until(left);
-        return (b'*', format!("FOC\n{}m", m), format!("Focus: {} min left", m));
+        let min = minutes_until(left);
+        return shown(false, vec!["Focus".into(), format!("{} min left", min)], format!("Focus: {} min left", min));
     }
     if s.focus_done_until.is_some() {
-        return (b'*', "FOC\nDONE".into(), "Focus session done".into());
+        return shown(true, vec!["FOCUS DONE".into()], "Focus session done");
     }
 
-    // 5. Right half battery low (the display only shows the left half).
+    // 4. Right half battery low.
     let low = get_config().low_battery_percent();
     if let Some(r) = s.battery[1] {
         if r <= low {
-            return (b'!', format!("BATR\n{}%", r), format!("Right half battery {}%", r));
+            return shown(true, vec!["BATTERY".into(), "Right half".into(), format!("{}%", r)], format!("Right half battery {}%", r));
         }
     }
 
-    // 6. Media, or nothing.
-    if let Some((lead, text, readable)) = &s.media {
-        return (*lead, text.clone(), readable.clone());
+    // 5. Now playing: title (up to two lines), then artist.
+    if let Some(media) = &s.media {
+        let mut lines = wrap(&media.title, 2);
+        if lines.len() < 2 {
+            lines.push(media.artist.clone());
+            lines.push(if media.playing { "Playing".into() } else { "Paused".into() });
+        } else {
+            lines.push(media.artist.clone());
+        }
+        let what = match (media.artist.is_empty(), media.title.is_empty()) {
+            (false, false) => format!("{} - {}", media.artist, media.title),
+            (true, _) => media.title.clone(),
+            (_, true) => media.artist.clone(),
+        };
+        let readable = format!("{} {}", if media.playing { "Playing:" } else { "Paused:" }, what);
+        return shown(false, lines, readable);
     }
-    (b' ', String::new(), "Idle".into())
+
+    // 6. Otherwise the next meeting today.
+    if let Some(m) = next {
+        use chrono::TimeZone;
+        if let Some(local) = chrono::Local.timestamp_opt(m.start, 0).single() {
+            let at = local.format("%H:%M").to_string();
+            let mut lines = vec![format!("Next {}", at)];
+            lines.extend(wrap(&m.subject, 2));
+            return shown(false, lines, format!("Next meeting {}", at));
+        }
+    }
+    shown(false, vec![], "Idle")
 }
 
-fn send_line(lead: u8, text: &str, sender: &broadcast::Sender<Vec<u8>>) {
-    let mut data = text.as_bytes().to_vec();
-    data.truncate(9);
-    data.insert(0, lead);
-    data.insert(0, DataType::MediaTitle as u8);
+fn send_status(shown: &Shown, sender: &broadcast::Sender<Vec<u8>>) {
+    let mut data = vec![DataType::Status as u8, shown.alert as u8];
+    for line in &shown.lines {
+        let mut bytes = line.as_bytes().to_vec();
+        bytes.resize(LINE_CHARS, 0);
+        data.extend(bytes);
+    }
     if let Err(e) = sender.send(data) {
         tracing::error!("Status line: can not send: {}", e);
     }
@@ -195,17 +307,24 @@ impl Provider for StatusProvider {
         let sender = self.sender.clone();
         let is_started = self.is_started.clone();
         std::thread::spawn(move || {
-            let mut last: Option<(u8, String)> = None;
+            let mut last: Option<Shown> = None;
+            // Resent every 30 s as well: the keyboard hides host data after
+            // 65 s of silence.
+            let mut sent_at = std::time::Instant::now();
             while is_started.load(Relaxed) {
-                let (lead, text, readable) = with(|s| {
+                let next = with(|s| {
                     let out = compose(s);
-                    s.line = out.2.clone();
+                    s.line = out.readable.clone();
                     out
                 });
-                if last.as_ref() != Some(&(lead, text.clone())) {
-                    tracing::info!("Display: {}", readable);
-                    send_line(lead, &text, &sender);
-                    last = Some((lead, text));
+                let changed = last.as_ref().map(|l| (l.alert, &l.lines)) != Some((next.alert, &next.lines));
+                if changed || sent_at.elapsed() >= Duration::from_secs(30) {
+                    if changed {
+                        tracing::info!("Display: {}", next.readable);
+                    }
+                    send_status(&next, &sender);
+                    sent_at = std::time::Instant::now();
+                    last = Some(next);
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
@@ -300,5 +419,14 @@ mod tests {
         assert_eq!(minutes_until(1), 1);
         assert_eq!(minutes_until(60), 1);
         assert_eq!(minutes_until(61), 2);
+    }
+
+    #[test]
+    fn wraps_words() {
+        assert_eq!(wrap("Weekly team standup", 2), vec!["Weekly", "team"]);
+        assert_eq!(wrap("Weekly team standup", 3), vec!["Weekly", "team", "standup"]);
+        assert_eq!(wrap("Lofi beats", 2), vec!["Lofi beats"]);
+        assert_eq!(wrap("Supercalifragilistic", 2), vec!["Supercalif", "ragilistic"]);
+        assert_eq!(wrap("", 2), Vec::<String>::new());
     }
 }

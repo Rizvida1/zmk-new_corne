@@ -1,0 +1,52 @@
+# rizvi_view: left half status screen
+
+The left (central) nice!view's own status screen. It replaced the
+zmk-nice-oled module. `build.yaml` builds it as the `rizvi_view` shield.
+
+## Layout
+
+The panel is 160 × 68. The screen is drawn as a 68 × 160 portrait image
+and rotated. Rows from the top (y in portrait pixels):
+
+| y   | What                                                                    |
+| --- | ----------------------------------------------------------------------- |
+| 2   | Bluetooth or USB icon; five profile dots (big = active; ring = searching) |
+| 15  | Battery: `L 82%` and `R 64%`, each with a thin bar                       |
+| 35  | Layer name and one pip per layer. The block turns solid while Caps Lock is on |
+| 74  | Status line from the companion app: 3 lines of 10 characters            |
+| 109 | Speaker (with an x when muted) and volume bar                           |
+| 120 | Weather icon and temperature                                            |
+| 143 | Modifiers in home-row order: Win, Alt, Shift, Ctrl (A S D F); a held one is a solid box |
+
+The status, volume and weather rows only show while zmk-hid-host is
+running. They clear 65 s after the last report.
+
+## Changing it
+
+- Everything is in `src/screen.c`. The row positions are the y numbers in
+  each `draw_*` function.
+- Icons are pixel art strings: `#` is a lit pixel.
+- Small text uses the 1-bit Pixel Operator Mono 12 font (6 px per character).
+  Montserrat at that size breaks up on a 1-bit screen.
+- Theme: dark by default. Add `CONFIG_RIZVI_VIEW_LIGHT=y` to
+  `config/eyelash_corne.conf` for dark text on a light screen.
+
+## Companion app protocol (raw HID, 32-byte reports)
+
+| Type   | Bytes                                    | Sent by (host_patches/)         |
+| ------ | ---------------------------------------- | ------------------------------- |
+| `0xAB` | percent, muted                           | `providers/volume/windows.rs`   |
+| `0xAF` | temperature (int8), condition            | `providers/weather.rs`          |
+| `0xB0` | flags, line 1, line 2, line 3 (10 bytes each) | `status.rs`                |
+
+The weather condition codes are 0 none, 1 sun, 2 cloud, 3 rain and 4 snow.
+Flag bit 0 draws line 1 inverted, for alerts such as MIC MUTED. Other
+types, such as time, only keep the connection alive.
+
+## Credits
+
+`src/raw_hid/` and `include/raw_hid/` are copied from
+[mctechnology17/zmk-nice-oled](https://github.com/mctechnology17/zmk-nice-oled)
+(MIT, © 2024 Marcos Chow Castro), itself based on zzeneg's zmk-raw-hid.
+`src/fonts/pixel_operator_mono_12.c` is Pixel Operator by Jayvee Enaguas
+(CC0), converted for LVGL by the same project.

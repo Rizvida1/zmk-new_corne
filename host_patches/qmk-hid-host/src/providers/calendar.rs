@@ -1,18 +1,20 @@
 //! Upcoming meetings from classic Outlook, every 5 minutes.
 //!
 //! Runs a hidden PowerShell that attaches to the Outlook already running
-//! (it never starts Outlook) and prints start/end times of the next 14 hours.
-//! Only times are read: no subjects, people or bodies. Skips all-day, free,
-//! declined and cancelled items.
+//! (it never starts Outlook) and prints start, end and subject of the next
+//! 14 hours. Subjects stay in memory and only go to the keyboard display;
+//! they are never logged. No people or bodies are read. Skips all-day,
+//! free, declined and cancelled items.
 
 use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::providers::weather::CREATE_NO_WINDOW;
-use crate::status;
+use crate::status::{self, Meeting};
 
 const SCRIPT: &str = r#"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 try { $o = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') } catch { exit 0 }
 $items = $o.Session.GetDefaultFolder(9).Items
 $items.IncludeRecurrences = $true
@@ -22,7 +24,7 @@ $f = "[End] >= '" + $now.ToString('g') + "' AND [Start] <= '" + $now.AddHours(14
 $epoch = [DateTime]'1970-01-01'
 foreach ($a in $items.Restrict($f)) {
   if ($a.AllDayEvent -or $a.BusyStatus -eq 0 -or $a.ResponseStatus -eq 4 -or $a.MeetingStatus -eq 5 -or $a.MeetingStatus -eq 7) { continue }
-  '{0} {1}' -f [long]($a.StartUTC - $epoch).TotalSeconds, [long]($a.EndUTC - $epoch).TotalSeconds
+  "{0}`t{1}`t{2}" -f [long]($a.StartUTC - $epoch).TotalSeconds, [long]($a.EndUTC - $epoch).TotalSeconds, ($a.Subject -replace '\s+', ' ')
 }
 "#;
 
@@ -44,7 +46,15 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-fn fetch() -> Option<Vec<(i64, i64)>> {
+fn parse_line(line: &str) -> Option<Meeting> {
+    let mut parts = line.trim_end_matches('\r').splitn(3, '\t');
+    let start = parts.next()?.trim().parse().ok()?;
+    let end = parts.next()?.trim().parse().ok()?;
+    let subject = status::to_display_ascii(parts.next().unwrap_or(""));
+    Some(Meeting { start, end, subject })
+}
+
+fn fetch() -> Option<Vec<Meeting>> {
     let mut child = Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &encoded_script()])
         .stdin(Stdio::null())
@@ -71,14 +81,7 @@ fn fetch() -> Option<Vec<(i64, i64)>> {
 
     let output = child.wait_with_output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
-    let meetings = text
-        .lines()
-        .filter_map(|line| {
-            let mut parts = line.split_whitespace();
-            Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
-        })
-        .collect();
-    Some(meetings)
+    Some(text.lines().filter_map(parse_line).collect())
 }
 
 pub fn spawn() {
@@ -104,5 +107,14 @@ mod tests {
         assert_eq!(super::base64(b"Man"), "TWFu");
         assert_eq!(super::base64(b"Ma"), "TWE=");
         assert_eq!(super::base64(b"M"), "TQ==");
+    }
+
+    #[test]
+    fn parses_lines() {
+        let m = super::parse_line("100\t200\tWeekly  café sync\r").unwrap();
+        assert_eq!((m.start, m.end, m.subject.as_str()), (100, 200, "Weekly cafe sync"));
+        let m = super::parse_line("100\t200").unwrap();
+        assert_eq!(m.subject, "");
+        assert!(super::parse_line("garbage").is_none());
     }
 }

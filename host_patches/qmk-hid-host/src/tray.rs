@@ -198,11 +198,11 @@ fn battery_text(b: [Option<u8>; 2]) -> String {
     }
 }
 
-fn next_meeting_text(meetings: &[(i64, i64)]) -> Option<String> {
+fn next_meeting_text(meetings: &[status::Meeting]) -> Option<String> {
     let now = status::unix_now();
-    let (start, _) = meetings.iter().filter(|(s, _)| *s > now).min_by_key(|(s, _)| *s)?;
+    let start = meetings.iter().map(|m| m.start).filter(|s| *s > now).min()?;
     use chrono::TimeZone;
-    let local = chrono::Local.timestamp_opt(*start, 0).single()?;
+    let local = chrono::Local.timestamp_opt(start, 0).single()?;
     Some(format!("Next meeting: {}", local.format("%H:%M")))
 }
 
@@ -219,7 +219,7 @@ struct Snapshot {
 
 fn snapshot() -> Snapshot {
     status::with(|s| {
-        let (_, _, line) = status::compose(s);
+        let line = status::compose(s).readable;
         Snapshot {
             connected: s.connected > 0,
             transport: s.transport.clone(),

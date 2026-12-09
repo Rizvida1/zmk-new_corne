@@ -1,4 +1,6 @@
-# Display notes (nice!view, zmk-nice-oled ePaper mode)
+# Display notes (nice!view, zmk-nice-oled ePaper mode): history
+
+> **Replaced in December 2026.** The left half now runs this repo's own screen, `boards/shields/rizvi_view/` (see its README). These notes are kept for the reasons it was replaced: overlapping widgets, no both-halves battery, and ~9 visible status characters.
 
 Lessons from tuning `config/eyelash_corne.conf`, moved out of that file's comments so the conf stays short.
 

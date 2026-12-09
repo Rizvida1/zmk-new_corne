@@ -255,31 +255,6 @@ parse_config:
       tap: $$mdi:bluetooth-off$$
       hold: "hold: clear"
 
-    # CAPS layer exits (type the key, return to base)
-    "&cx SPACE":
-      tap: $$mdi:keyboard-space$$
-      hold: exit caps
-    "&lt_cx 4 SPACE":
-      tap: $$mdi:keyboard-space$$
-      hold: Fn / exit caps
-    "&cx ENTER":
-      tap: $$mdi:keyboard-return$$
-      hold: exit caps
-    "&cx ESC":
-      tap: Esc
-      hold: exit caps
-    "&cx COMMA":
-      tap: ","
-      hold: exit caps
-    "&cx DOT":
-      tap: "."
-      hold: exit caps
-    "&cx FSLH":
-      tap: "/"
-      hold: exit caps
-    "&cx SQT":
-      tap: "'"
-      hold: exit caps
     # Reset
     "&sys_reset":
       type: bootloader

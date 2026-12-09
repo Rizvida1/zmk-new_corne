@@ -14,14 +14,12 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 
-use crate::status;
+use crate::status::{self, Media};
 
 use super::super::_base::Provider;
 
 /// Clear the line after this long paused.
 const PAUSED_CLEAR_AFTER: Duration = Duration::from_secs(10 * 60);
-const ARTIST_CHARS: usize = 4;
-const TITLE_CHARS: usize = 4;
 
 fn get_manager() -> Option<GlobalSystemMediaTransportControlsSessionManager> {
     GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
@@ -41,20 +39,12 @@ fn read_session(session: &GlobalSystemMediaTransportControlsSession) -> Option<(
     Some((playback, artist, title))
 }
 
-fn format_media(playing: bool, artist: &str, title: &str) -> (u8, String, String) {
-    let artist = status::to_display_ascii(artist);
-    let title = status::to_display_ascii(title);
-    let top: String = artist.chars().take(ARTIST_CHARS).collect();
-    let bottom: String = title.chars().take(TITLE_CHARS).collect();
-    let top = if top.is_empty() { "----".to_string() } else { top };
-    let lead = if playing { b'>' } else { b'|' };
-    let readable = match (artist.is_empty(), title.is_empty()) {
-        (false, false) => format!("{} - {}", artist, title),
-        (true, _) => title.clone(),
-        (_, true) => artist.clone(),
-    };
-    let readable = format!("{} {}", if playing { "Playing:" } else { "Paused:" }, readable);
-    (lead, format!("{:<4}\n{}", top, bottom), readable)
+fn format_media(playing: bool, artist: &str, title: &str) -> Media {
+    Media {
+        playing,
+        title: status::to_display_ascii(title),
+        artist: status::to_display_ascii(artist),
+    }
 }
 
 pub struct MediaProvider {

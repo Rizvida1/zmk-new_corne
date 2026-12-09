@@ -107,7 +107,7 @@ pub fn load_config(path: PathBuf) -> &'static Config {
         reconnect_delay: None,
         weather: Some(WeatherConfig {
             // No city: wttr.in picks the location from your IP address.
-            url: "https://wttr.in/?format=%t&m".to_string(),
+            url: "https://wttr.in/?format=%t|%x&m".to_string(),
         }),
         extended_media: None,
         teams: None,
