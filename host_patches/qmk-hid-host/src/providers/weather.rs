@@ -23,12 +23,13 @@ pub enum Condition {
 }
 
 /// wttr.in's plain-text symbol (`%x`): o sun, m/mm/mmm cloud, = fog,
+/// . light showers, x sleet,
 /// / // /// rain, ! thunder, * ** snow, */* sleet.
 fn condition(symbol: &str) -> Condition {
     let s = symbol.trim();
-    if s.contains('*') {
+    if s.contains('*') || s.contains('x') {
         Condition::Snow
-    } else if s.contains('/') || s.contains('!') {
+    } else if s.contains('/') || s.contains('!') || s.contains('.') {
         Condition::Rain
     } else if s.contains('m') || s.contains('=') {
         Condition::Cloud
@@ -153,6 +154,8 @@ mod tests {
         assert_eq!(parse("-4°C|*"), Some((-4, Condition::Snow)));
         assert_eq!(parse("+5°C|o"), Some((5, Condition::Sun)));
         assert_eq!(parse("+7°C|//"), Some((7, Condition::Rain)));
+        assert_eq!(parse("+1°C|."), Some((1, Condition::Rain)));
+        assert_eq!(parse("+0°C|x/"), Some((0, Condition::Snow)));
         assert_eq!(parse("+1°C"), Some((1, Condition::None)));
         assert_eq!(parse("Unknown location"), None);
     }
