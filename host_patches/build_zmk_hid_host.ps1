@@ -72,7 +72,16 @@ foreach ($proc in $running) {
     Wait-Process -Id $proc.ProcessId -ErrorAction SilentlyContinue
 }
 
-Copy-Item $builtExe (Join-Path $InstallRoot "zmk-hid-host.silent.exe") -Force
+# Windows can hold the exe for a moment after the process exits: retry.
+for ($try = 1; ; $try++) {
+    try {
+        Copy-Item $builtExe (Join-Path $InstallRoot "zmk-hid-host.silent.exe") -Force -ErrorAction Stop
+        break
+    } catch {
+        if ($try -ge 20) { throw }
+        Start-Sleep -Milliseconds 500
+    }
+}
 Write-Host "Installed zmk-hid-host.silent.exe to $InstallRoot"
 
 $installedExe = Join-Path $InstallRoot "zmk-hid-host.silent.exe"
