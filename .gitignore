@@ -4,3 +4,6 @@ modules/
 tools/
 .west/
 config/eyelash_corne.yaml
+
+# Editor settings: local paths
+.vscode/
