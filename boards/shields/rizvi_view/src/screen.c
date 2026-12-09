@@ -9,7 +9,7 @@
  *   14  battery: L and R, percentage and a thin bar each; a bolt instead
  *       of the left percentage while that half is on USB power
  *   34  layer name in a rounded block, with layer pips; inverted = Caps Lock
- *   69  play/pause icon on the left, weather icon and temperature right
+ *   69  weather icon and temperature right, play/pause centred left of it
  *   87  day strip: today's meetings on a work-day timeline, a tick at now
  *   95  status line from the companion app, 3 lines x 10 characters, 12 px apart
  *   132 speaker icon (x when muted) and volume bar, with the number for
@@ -396,14 +396,22 @@ static void draw_day(lv_obj_t *c, const struct state *s) {
     }
 }
 
-/* Row under the layer block: play/pause on the left, weather on the right. */
-static void draw_media_weather(lv_obj_t *c, const struct state *s) {
-    if (s->status_flags & STATUS_PLAYING) {
-        ICON(c, X0, 73, ICON_PLAY, FG);
-    } else if (s->status_flags & STATUS_PAUSED) {
-        ICON(c, X0, 73, ICON_PAUSE, FG);
+/* Play/pause icon, centred in the space left of `right` (the weather). */
+static void draw_media(lv_obj_t *c, const struct state *s, int right) {
+    const char *const *art = (s->status_flags & STATUS_PLAYING)  ? ICON_PLAY
+                             : (s->status_flags & STATUS_PAUSED) ? ICON_PAUSE
+                                                                 : NULL;
+    if (art) {
+        /* Both icons are the same height. */
+        icon(c, X0 + (right - X0 - icon_w(art)) / 2, 73, art, ARRAY_SIZE(ICON_PLAY), FG);
     }
+}
+
+/* Row under the layer block: weather on the right, play/pause centred in
+ * the space before it. */
+static void draw_media_weather(lv_obj_t *c, const struct state *s) {
     if (!s->temp_known) {
+        draw_media(c, s, X1);
         return;
     }
 
@@ -432,6 +440,7 @@ static void draw_media_weather(lv_obj_t *c, const struct state *s) {
     int art_w = art ? icon_w(art) + 4 : 0;
     int total = art_w + text_w(big, t) + 1 + 3 + 1 + 6; /* icon, digits, °, C */
     int x = X1 - total;
+    draw_media(c, s, x);
 
     if (art) {
         icon(c, x, art_y, art, art_h, FG);
