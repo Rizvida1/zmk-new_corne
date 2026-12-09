@@ -60,7 +60,7 @@ pub struct State {
     pub mic_system_muted: bool,
     /// Some app is recording from a microphone right now.
     pub mic_in_use: bool,
-    /// Meetings from Outlook in the next 14 hours.
+    /// Meetings from Outlook, midnight today to 14 hours ahead.
     pub meetings: Vec<Meeting>,
     pub focus_end: Option<SystemTime>,
     pub focus_done_until: Option<SystemTime>,
@@ -297,6 +297,62 @@ fn send_status(shown: &Shown, sender: &broadcast::Sender<Vec<u8>>) {
     }
 }
 
+/// Columns of the display's day strip.
+pub const DAY_COLS: i64 = 60;
+const DAY_BEFORE: u8 = 0xFE;
+const DAY_AFTER: u8 = 0xFF;
+
+/// `[now column, busy bits[8]]` for the day strip: the work day split into
+/// 60 columns (9 minutes each for 8-17). Weekends send nothing busy and no
+/// now, which hides the strip.
+pub fn day_strip(meetings: &[Meeting], now: i64, (start_h, end_h): (u8, u8)) -> [u8; 9] {
+    use chrono::{Datelike, Local, TimeZone, Weekday};
+    let mut out = [0u8; 9];
+    out[0] = DAY_AFTER;
+    let Some(local) = Local.timestamp_opt(now, 0).single() else { return out };
+    if matches!(local.weekday(), Weekday::Sat | Weekday::Sun) {
+        return out;
+    }
+    let midnight = local.date_naive().and_hms_opt(0, 0, 0).unwrap();
+    let Some(midnight) = Local.from_local_datetime(&midnight).earliest() else { return out };
+    let day0 = midnight.timestamp();
+    strip_cols(meetings, now, day0 + start_h as i64 * 3600, day0 + end_h as i64 * 3600)
+}
+
+fn strip_cols(meetings: &[Meeting], now: i64, start: i64, end: i64) -> [u8; 9] {
+    let col = (end - start) / DAY_COLS;
+    let mut out = [0u8; 9];
+    out[0] = if now < start {
+        DAY_BEFORE
+    } else if now >= end {
+        DAY_AFTER
+    } else {
+        ((now - start) / col) as u8
+    };
+    for m in meetings.iter().filter(|m| m.end > start && m.start < end) {
+        // Rounded, so one meeting's end and the next one's start share a
+        // column; dropping each meeting's last column then leaves a gap that
+        // keeps back-to-back meetings apart.
+        let c0 = (m.start.max(start) - start + col / 2) / col;
+        let mut c1 = (m.end.min(end) - start + col / 2) / col;
+        if c1 - c0 >= 2 {
+            c1 -= 1;
+        }
+        for c in c0..c1.max(c0 + 1).min(DAY_COLS) {
+            out[1 + (c / 8) as usize] |= 1 << (c % 8);
+        }
+    }
+    out
+}
+
+fn send_strip(strip: &[u8; 9], sender: &broadcast::Sender<Vec<u8>>) {
+    let mut data = vec![DataType::DayStrip as u8];
+    data.extend_from_slice(strip);
+    if let Err(e) = sender.send(data) {
+        tracing::error!("Day strip: can not send: {}", e);
+    }
+}
+
 pub struct StatusProvider {
     sender: broadcast::Sender<Vec<u8>>,
     is_started: Arc<AtomicBool>,
@@ -319,6 +375,7 @@ impl Provider for StatusProvider {
         let is_started = self.is_started.clone();
         std::thread::spawn(move || {
             let mut last: Option<Shown> = None;
+            let mut last_strip: Option<[u8; 9]> = None;
             // Resent every 30 s as well: the keyboard hides host data after
             // 65 s of silence.
             let mut sent_at = std::time::Instant::now();
@@ -328,14 +385,23 @@ impl Provider for StatusProvider {
                     s.line = out.readable.clone();
                     out
                 });
+                let strip = with(|s| day_strip(&s.meetings, unix_now(), get_config().workday()));
                 let changed = last.as_ref().map(|l| (l.alert, l.media, &l.lines)) != Some((next.alert, next.media, &next.lines));
-                if changed || sent_at.elapsed() >= Duration::from_secs(30) {
+                let strip_changed = last_strip != Some(strip);
+                let resend = sent_at.elapsed() >= Duration::from_secs(30);
+                if changed || resend {
                     if changed {
                         tracing::info!("Display: {}", next.readable);
                     }
                     send_status(&next, &sender);
-                    sent_at = std::time::Instant::now();
                     last = Some(next);
+                }
+                if strip_changed || resend {
+                    send_strip(&strip, &sender);
+                    last_strip = Some(strip);
+                }
+                if changed || strip_changed || resend {
+                    sent_at = std::time::Instant::now();
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
@@ -430,6 +496,32 @@ mod tests {
         assert_eq!(minutes_until(1), 1);
         assert_eq!(minutes_until(60), 1);
         assert_eq!(minutes_until(61), 2);
+    }
+
+    fn meeting(start: i64, end: i64) -> Meeting {
+        Meeting { start, end, subject: String::new() }
+    }
+
+    fn busy(strip: &[u8; 9]) -> Vec<i64> {
+        (0..DAY_COLS).filter(|c| strip[1 + (c / 8) as usize] & (1 << (c % 8)) != 0).collect()
+    }
+
+    #[test]
+    fn day_strip_columns() {
+        // 8:00-17:00 with 8:00 at t = 0: 540 s (9 min) per column.
+        let (start, end) = (0, 9 * 3600);
+        let nine_to_ten = meeting(3600, 7200);
+        let s = strip_cols(&[nine_to_ten.clone()], 3600 + 1800, start, end);
+        assert_eq!(s[0], 10); // 9:30
+        assert_eq!(busy(&s), (7..12).collect::<Vec<_>>());
+        // Back to back: a gap column between them.
+        let s = strip_cols(&[nine_to_ten, meeting(7200, 9000)], -1, start, end);
+        assert_eq!(s[0], DAY_BEFORE);
+        assert_eq!(busy(&s), vec![7, 8, 9, 10, 11, 13, 14, 15]);
+        // Outside the day: clipped, and now is after the end.
+        let s = strip_cols(&[meeting(-3600, 600), meeting(end, end + 3600)], end, start, end);
+        assert_eq!(s[0], DAY_AFTER);
+        assert_eq!(busy(&s), vec![0]);
     }
 
     #[test]

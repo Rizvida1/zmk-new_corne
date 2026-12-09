@@ -9,6 +9,8 @@ pub enum DataType {
     Weather = 0xAF,
     /// Three-line status text for the rizvi_view screen: [B0, flags, 3 x 10 chars].
     Status = 0xB0,
+    /// Work-day meeting strip: [B1, now column, busy bits[8]].
+    DayStrip = 0xB1,
 
     RelayFromDevice = 0xCC,
     RelayToDevice,
@@ -23,6 +25,8 @@ pub enum DataType {
     Weather = 0xAF,
     /// Three-line status text for the rizvi_view screen: [B0, flags, 3 x 10 chars].
     Status = 0xB0,
+    /// Work-day meeting strip: [B1, now column, busy bits[8]].
+    DayStrip = 0xB1,
 
     RelayFromDevice = 0xCC,
     RelayToDevice,

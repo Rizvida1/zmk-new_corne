@@ -1,10 +1,10 @@
 //! Upcoming meetings from classic Outlook, every 5 minutes.
 //!
 //! Runs a hidden PowerShell that attaches to the Outlook already running
-//! (it never starts Outlook) and prints start, end and subject of the next
-//! 14 hours. Subjects stay in memory and only go to the keyboard display;
-//! they are never logged. No people or bodies are read. Skips all-day,
-//! free, declined and cancelled items.
+//! (it never starts Outlook) and prints start, end and subject of every
+//! meeting from midnight today to 14 hours ahead. Subjects stay in memory
+//! and only go to the keyboard display; they are never logged. No people or
+//! bodies are read. Skips all-day, free, declined and cancelled items.
 
 use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -20,7 +20,7 @@ $items = $o.Session.GetDefaultFolder(9).Items
 $items.IncludeRecurrences = $true
 $items.Sort('[Start]')
 $now = Get-Date
-$f = "[End] >= '" + $now.ToString('g') + "' AND [Start] <= '" + $now.AddHours(14).ToString('g') + "'"
+$f = "[End] >= '" + $now.Date.ToString('g') + "' AND [Start] <= '" + $now.AddHours(14).ToString('g') + "'"
 $epoch = [DateTime]'1970-01-01'
 foreach ($a in $items.Restrict($f)) {
   if ($a.AllDayEvent -or $a.BusyStatus -eq 0 -or $a.ResponseStatus -eq 4 -or $a.MeetingStatus -eq 5 -or $a.MeetingStatus -eq 7) { continue }
@@ -90,7 +90,7 @@ pub fn spawn() {
         loop {
             if let Some(meetings) = fetch() {
                 if meetings.len() != last_count {
-                    tracing::info!("Outlook: {} meeting(s) in the next 14 hours", meetings.len());
+                    tracing::info!("Outlook: {} meeting(s) today and in the next 14 hours", meetings.len());
                     last_count = meetings.len();
                 }
                 status::with(|s| s.meetings = meetings);

@@ -117,6 +117,7 @@ The left/central `nice!view` runs `boards/shields/rizvi_view/` (built as the `ri
 - `0xAB` volume `[AB, percent, muted]` (mute byte from the patched `providers/volume/windows.rs`)
 - `0xAF` weather `[AF, temperature, condition]` (condition 0 none, 1 sun, 2 cloud, 3 rain, 4 snow; from wttr.in `%x`)
 - `0xB0` status `[B0, flags, 3 × 10 chars]`; flag bit 0 draws line 1 inverted (alerts). Composed in `status.rs` and resent every 30 s.
+- `0xB1` day strip `[B1, now column, busy bits[8]]`: the work day (config `workdayStart`/`workdayEnd`, default 8-17) in 60 columns; now = 0xFE before, 0xFF after or on weekends. Built by `day_strip()` in `status.rs` from all of today's Outlook meetings.
 - The screen hides host data 65 s after the last report.
 - Weather on Windows works only with the patched host app; re-downloading upstream's release regresses it until the patches are re-applied.
 

@@ -6,12 +6,15 @@
  * Rows, top to bottom (y in portrait pixels):
  *
  *   2   connection icon, five Bluetooth profile dots
- *   15  battery: L and R, percentage and a thin bar each
+ *   15  battery: L and R, percentage and a thin bar each; a bolt instead
+ *       while charging (left: on USB power; right: reads 100)
  *   35  layer name in a rounded block, with layer pips; inverted = Caps Lock
  *   74  play/pause icon on the left, weather icon and temperature right
- *   96  status line from the companion app, 3 lines x 10 characters
- *   131 speaker icon (x when muted) and volume bar
- *   142 modifiers in home-row order: Win, Alt, Shift, Ctrl
+ *   91  day strip: today's meetings on a work-day timeline, a tick at now
+ *   98  status line from the companion app, 3 lines x 10 characters
+ *   133 speaker icon (x when muted) and volume bar, with the number for
+ *       2 s after a change
+ *   145 modifiers in home-row order: Win, Alt, Shift, Ctrl
  *
  * Companion app data (raw HID, 32-byte reports, first byte = type):
  *   0xAB volume  [AB, percent, muted]
@@ -19,6 +22,9 @@
  *   0xB0 status  [B0, flags, line1[10], line2[10], line3[10]]
  *                flags: bit 0 line 1 inverted (an alert), bit 1 playing,
  *                bit 2 paused
+ *   0xB1 day     [B1, now, busy[8]]: 60 columns across the work day, column
+ *                i busy = bit (i % 8) of busy[i / 8]; now = column 0-59,
+ *                0xFE before the work day, 0xFF after it (or no work day)
  * Host data is hidden again 65 s after the last report.
  */
 
@@ -83,6 +89,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define CW (X1 - X0)
 
 #define HOST_TIMEOUT K_SECONDS(65)
+#define VOLUME_NUMBER_TIME K_SECONDS(2)
+#define DAY_COLS 60
+#define DAY_BEFORE 0xFE
+#define DAY_AFTER 0xFF
 #define CAPS_LOCK_BIT BIT(1)
 
 /* Status report flags (byte 1 of 0xB0). */
@@ -98,6 +108,7 @@ enum wx { WX_NONE, WX_SUN, WX_CLOUD, WX_RAIN, WX_SNOW };
 struct state {
     uint8_t bat[2]; /* 0 = left (this half), 1 = right */
     bool bat_known[2];
+    bool charging; /* left half on USB power */
     bool usb_selected;
     uint8_t profile;
     bool profile_connected;
@@ -109,11 +120,14 @@ struct state {
     bool vol_known;
     uint8_t volume;
     bool muted;
+    bool volume_number; /* show the number beside the bar */
     bool temp_known;
     int8_t temp;
     uint8_t weather;
     uint8_t status_flags;
     char status[3][11];
+    uint8_t day_now;
+    uint8_t day_busy[DAY_COLS / 8 + 1];
 };
 
 static struct state st;
@@ -146,6 +160,9 @@ static const char *const DOT_RING[] = {
 };
 static const char *const ICON_SPEAKER[] = {
     "...#", "..##", "####", "####", "####", "..##", "...#",
+};
+static const char *const ICON_BOLT[] = {
+    "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##...",
 };
 static const char *const ICON_X[] = {"#.#", ".#.", "#.#"};
 static const char *const ICON_PLAY[] = {
@@ -267,12 +284,21 @@ static void draw_battery(lv_obj_t *c, const struct state *s) {
     const int colw = (CW - 3) / 2; /* 29 px each, 3 px between */
     for (int i = 0; i < 2; i++) {
         int x = X0 + i * (colw + 3);
+        text(c, x, 15, colw, SMALL, FG, LV_TEXT_ALIGN_LEFT, side[i]);
+        /* Left: on USB power. Right: it cannot tell the left half that it
+         * charges, but it reads 100 while it does, so 100 shows the bolt
+         * (also for a while after unplugging a full battery). */
+        bool charging = i == 0 ? s->charging : s->bat_known[1] && s->bat[1] >= 100;
+        if (charging) {
+            ICON(c, x + colw - icon_w(ICON_BOLT), 16, ICON_BOLT, FG);
+            dots_h(c, x, 27, colw, 1, FG);
+            continue;
+        }
         char pct[6] = "--";
         if (s->bat_known[i]) {
             /* "100" alone: "100%" would not fit beside the label. */
             snprintf(pct, sizeof(pct), s->bat[i] >= 100 ? "%u" : "%u%%", s->bat[i]);
         }
-        text(c, x, 15, colw, SMALL, FG, LV_TEXT_ALIGN_LEFT, side[i]);
         text(c, x, 15, colw, SMALL, FG, LV_TEXT_ALIGN_RIGHT, pct);
         bar(c, x, 26, colw, 2, s->bat_known[i] ? s->bat[i] : 0, FG);
     }
@@ -306,7 +332,7 @@ static void draw_layer(lv_obj_t *c, const struct state *s) {
 
 static void draw_status(lv_obj_t *c, const struct state *s) {
     for (int i = 0; i < 3; i++) {
-        int y = 96 + i * 11;
+        int y = 98 + i * 11;
         if (i == 0 && (s->status_flags & STATUS_ALERT) && s->status[0][0]) {
             fill(c, X0, y - 1, CW, 11, FG, 2);
             text(c, X0 + 1, y, CW - 1, SMALL, BG, LV_TEXT_ALIGN_LEFT, s->status[0]);
@@ -317,11 +343,56 @@ static void draw_status(lv_obj_t *c, const struct state *s) {
 }
 
 static void draw_volume(lv_obj_t *c, const struct state *s) {
-    ICON(c, X0, 131, ICON_SPEAKER, FG);
+    ICON(c, X0, 133, ICON_SPEAKER, FG);
     if (s->muted) {
-        ICON(c, X0 + 5, 133, ICON_X, FG);
+        ICON(c, X0 + 5, 135, ICON_X, FG);
     }
-    bar(c, X0 + 10, 133, CW - 10, 3, s->volume, FG);
+    int w = CW - 10;
+    if (s->volume_number) {
+        char n[4];
+        snprintf(n, sizeof(n), "%u", s->volume);
+        text(c, X1 - 18, 132, 18, SMALL, FG, LV_TEXT_ALIGN_RIGHT, n);
+        w -= 21;
+    }
+    bar(c, X0 + 10, 135, w, 3, s->volume, FG);
+}
+
+static bool day_busy(const struct state *s, int i) {
+    return i >= 0 && i < DAY_COLS && (s->day_busy[i / 8] & BIT(i % 8));
+}
+
+/* Today's meetings, one pixel column per slot: solid still to come, hollow
+ * already over. A meeting under way is hollow up to the now tick and solid
+ * after it. A dotted track marks the rest of the day. */
+static void draw_day(lv_obj_t *c, const struct state *s) {
+    const int x0 = X0 + 1, y = 92;
+    bool any = s->day_now < DAY_COLS;
+    for (int i = 0; i < DAY_COLS && !any; i++) {
+        any = day_busy(s, i);
+    }
+    if (!any) {
+        return; /* no work day and no meetings */
+    }
+    for (int i = 0; i < DAY_COLS; i++) {
+        int x = x0 + i;
+        bool past = s->day_now == DAY_AFTER || (s->day_now < DAY_COLS && i < s->day_now);
+        if (!day_busy(s, i)) {
+            if (!past && i % 2 == 0) {
+                lv_canvas_set_px_color(c, x, y + 1, FG);
+            }
+        } else if (!past) {
+            fill(c, x, y, 1, 3, FG, 0);
+        } else {
+            lv_canvas_set_px_color(c, x, y, FG);
+            lv_canvas_set_px_color(c, x, y + 2, FG);
+            if (!day_busy(s, i - 1) || !day_busy(s, i + 1)) {
+                lv_canvas_set_px_color(c, x, y + 1, FG); /* block ends */
+            }
+        }
+    }
+    if (s->day_now < DAY_COLS) {
+        fill(c, x0 + s->day_now, y - 1, 1, 5, FG, 0);
+    }
 }
 
 /* Row under the layer block: play/pause on the left, weather on the right. */
@@ -382,7 +453,7 @@ static void draw_mods(lv_obj_t *c, const struct state *s) {
         {MOD_LSFT, MOD_SHIFT, 7, ARRAY_SIZE(MOD_SHIFT)},
         {MOD_LCTL, MOD_CTRL, 7, ARRAY_SIZE(MOD_CTRL)},
     };
-    const int bw = 14, bh = 15, gap = 2, y = 143;
+    const int bw = 14, bh = 15, gap = 2, y = 145;
     for (int i = 0; i < 4; i++) {
         int x = X0 + i * (bw + gap);
         bool on = s->mods & mods[i].bit;
@@ -419,6 +490,7 @@ static void draw(void) {
     dots_h(canvas, X0, 70, CW, 2, FG);
     if (s.host) {
         draw_media_weather(canvas, &s);
+        draw_day(canvas, &s);
         draw_status(canvas, &s);
         if (s.vol_known) {
             draw_volume(canvas, &s);
@@ -447,7 +519,12 @@ static void read_output(void) {
     profile = zmk_ble_active_profile_index();
     connected = zmk_ble_active_profile_is_connected();
 #endif
-    LOCKED(st.usb_selected = usb; st.profile = profile; st.profile_connected = connected);
+    bool charging = false;
+#if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
+    charging = zmk_usb_is_powered();
+#endif
+    LOCKED(st.usb_selected = usb; st.profile = profile; st.profile_connected = connected;
+           st.charging = charging);
 }
 
 static void read_layer(void) {
@@ -492,6 +569,15 @@ K_WORK_DEFINE(rizvi_view_host_timeout_work, host_timeout_cb);
 static void host_timer_cb(struct k_timer *t) { k_work_submit(&rizvi_view_host_timeout_work); }
 K_TIMER_DEFINE(rizvi_view_host_timer, host_timer_cb, NULL);
 
+static void volume_number_cb(struct k_work *work) {
+    LOCKED(st.volume_number = false);
+    redraw();
+}
+K_WORK_DEFINE(rizvi_view_volume_number_work, volume_number_cb);
+
+static void volume_timer_cb(struct k_timer *t) { k_work_submit(&rizvi_view_volume_number_work); }
+K_TIMER_DEFINE(rizvi_view_volume_timer, volume_timer_cb, NULL);
+
 static void copy_line(char dst[11], const uint8_t *src) {
     for (int i = 0; i < 10; i++) {
         char ch = src[i];
@@ -518,8 +604,21 @@ static bool handle_host(const uint8_t *d, uint8_t len) {
     LOCKED(was_host = st.host; st.host = true);
 
     switch (d[0]) {
-    case 0xAB: /* volume */
-        LOCKED(st.vol_known = true; st.volume = MIN(d[1], 100); st.muted = len > 2 && d[2]);
+    case 0xAB: { /* volume */
+        uint8_t v = MIN(d[1], 100);
+        bool changed;
+        LOCKED(changed = st.vol_known && st.volume != v; st.vol_known = true; st.volume = v;
+               st.muted = len > 2 && d[2]; st.volume_number |= changed);
+        if (changed) {
+            k_timer_start(&rizvi_view_volume_timer, VOLUME_NUMBER_TIME, K_NO_WAIT);
+        }
+        return true;
+    }
+    case 0xB1: /* day strip */
+        if (len < 2 + sizeof(st.day_busy)) {
+            return !was_host;
+        }
+        LOCKED(st.day_now = d[1]; memcpy(st.day_busy, &d[2], sizeof(st.day_busy)));
         return true;
     case 0xAF: /* weather */
         LOCKED(st.temp_known = true; st.temp = (int8_t)d[1];
@@ -653,7 +752,7 @@ lv_obj_t *zmk_display_status_screen(void) {
     read_layer();
     uint8_t mods = read_mods();
     bool caps = read_caps();
-    LOCKED(st.mods = mods; st.caps = caps);
+    LOCKED(st.mods = mods; st.caps = caps; st.day_now = DAY_AFTER);
 
     draw();
     return screen;

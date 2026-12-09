@@ -38,6 +38,7 @@ running. They clear 65 s after the last report.
 | `0xAB` | percent, muted                           | `providers/volume/windows.rs`   |
 | `0xAF` | temperature (int8), condition            | `providers/weather.rs`          |
 | `0xB0` | flags, line 1, line 2, line 3 (10 bytes each) | `status.rs`                |
+| `0xB1` | now column (0xFE before the day, 0xFF after), 8 bytes of busy bits for 60 columns | `status.rs`                |
 
 The weather condition codes are 0 none, 1 sun, 2 cloud, 3 rain and 4 snow.
 Flag bit 0 draws line 1 inverted, for alerts such as MIC MUTED. Bit 1 shows

@@ -28,6 +28,11 @@ pub struct Config {
     /// Show the meeting countdown this many minutes before a meeting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meeting_warn_minutes: Option<i64>,
+    /// Work day shown by the display's meeting strip, in whole hours (local).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workday_start: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workday_end: Option<u8>,
     /// Default length of a focus session.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub focus_minutes: Option<u64>,
@@ -61,6 +66,13 @@ impl Config {
     }
     pub fn meeting_warn_minutes(&self) -> i64 {
         self.meeting_warn_minutes.unwrap_or(10)
+    }
+    /// (start, end) hours; falls back to 8-17 if the setting makes no sense.
+    pub fn workday(&self) -> (u8, u8) {
+        match (self.workday_start.unwrap_or(8), self.workday_end.unwrap_or(17)) {
+            (s, e) if s < e && e <= 24 => (s, e),
+            _ => (8, 17),
+        }
     }
     pub fn focus_minutes(&self) -> u64 {
         self.focus_minutes.unwrap_or(25)
@@ -113,6 +125,8 @@ pub fn load_config(path: PathBuf) -> &'static Config {
         teams: None,
         outlook: None,
         meeting_warn_minutes: None,
+        workday_start: None,
+        workday_end: None,
         focus_minutes: None,
         low_battery_percent: None,
         // No smart keys by default. Example: "keys": { "F14": { "*": "teams:toggle-video" } }
