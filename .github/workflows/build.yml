@@ -4,7 +4,6 @@ on:
   push:
     paths-ignore:
       - "keymap-drawer/**"
-      - "host_patches/**"
       - "docs/**"
       - "**.md"
       - "keyboard_cheatsheet.html"

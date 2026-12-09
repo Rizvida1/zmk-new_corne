@@ -1,6 +1,6 @@
 # Display notes (nice!view, zmk-nice-oled ePaper mode): history
 
-> **Replaced in December 2026.** The left half now runs this repo's own screen, `boards/shields/rizvi_view/` (see its README). These notes are kept for the reasons it was replaced: overlapping widgets, no both-halves battery, and ~9 visible status characters.
+> **Replaced in December 2026.** The left half now runs Glance (github.com/Rizvida1/zmk-glance), first built in this repo as `boards/shields/rizvi_view/`. These notes are kept for the reasons it was replaced: overlapping widgets, no both-halves battery, and ~9 visible status characters.
 
 Lessons from tuning `config/eyelash_corne.conf`, moved out of that file's comments so the conf stays short.
 
@@ -32,6 +32,6 @@ Bongo Cat was re-enabled after fixes 1 and 2. If the white box comes back, set `
 
 ## Raw HID
 
-- Weather showing **127C** is the module's N/A fallback. The stock Windows host build excludes weather (`#![cfg(target_os = "macos")]`). The patched host in `host_patches/` fixes that.
+- Weather showing **127C** is the module's N/A fallback. The stock Windows host build excludes weather (`#![cfg(target_os = "macos")]`). The companion app in zmk-glance (`host/`) fixes that.
 - The layout list must match `zmk-hid-host.json` `"layouts"` exactly. The list holds two-letter OS layout codes, not display names: "German" never matched anything, so the host always fell back to index 0.
 - The media widget listens on byte `0xAE` (title). The firmware parser has an off-by-one in `raw_hid/hid.c` (it copies from `&data[1]`), which leaves about 9 visible characters. The host patch sends a single title packet with a play/pause marker in front.
