@@ -403,7 +403,8 @@ static void draw_media(lv_obj_t *c, const struct state *s, int right) {
                                                                  : NULL;
     if (art) {
         /* Both icons are the same height. */
-        icon(c, X0 + (right - X0 - icon_w(art)) / 2, 73, art, ARRAY_SIZE(ICON_PLAY), FG);
+        /* Centred, then 2 px left: it looked too far right on the panel. */
+        icon(c, X0 + (right - X0 - icon_w(art)) / 2 - 2, 73, art, ARRAY_SIZE(ICON_PLAY), FG);
     }
 }
 
