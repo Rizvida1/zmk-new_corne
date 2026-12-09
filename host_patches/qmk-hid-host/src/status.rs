@@ -3,7 +3,8 @@
 //! The left display (firmware shield `rizvi_view`) shows three lines of
 //! 10 characters in a 1-bit pixel font, sent as one raw HID report:
 //! `[0xB0, flags, line1[10], line2[10], line3[10]]`. Flag bit 0 draws
-//! line 1 inverted, for alerts such as MIC MUTED.
+//! line 1 inverted, for alerts such as MIC MUTED; bits 1 and 2 show a play or
+//! pause icon.
 //!
 //! Every source (media, Teams, Outlook, mic, focus timer, battery) writes
 //! into `State`. The `StatusProvider` picks the most important thing and is
@@ -152,6 +153,8 @@ fn cut(text: &str) -> String {
 pub struct Shown {
     /// Line 1 drawn inverted.
     pub alert: bool,
+    /// Something is playing (true) or paused (false): an icon beside the weather.
+    pub media: Option<bool>,
     pub lines: [String; 3],
     /// For the tray and the log. Never contains a meeting subject.
     pub readable: String,
@@ -162,7 +165,7 @@ fn shown(alert: bool, lines: Vec<String>, readable: impl Into<String>) -> Shown 
     for (slot, line) in out.iter_mut().zip(lines) {
         *slot = cut(&line);
     }
-    Shown { alert, lines: out, readable: readable.into() }
+    Shown { alert, media: None, lines: out, readable: readable.into() }
 }
 
 fn subject_or(m: Option<&Meeting>, fallback: &str) -> String {
@@ -174,6 +177,12 @@ fn subject_or(m: Option<&Meeting>, fallback: &str) -> String {
 
 /// Picks what the display shows.
 pub fn compose(s: &mut State) -> Shown {
+    let mut out = compose_lines(s);
+    out.media = s.media.as_ref().map(|m| m.playing);
+    out
+}
+
+fn compose_lines(s: &mut State) -> Shown {
     let now = unix_now();
     let now_st = SystemTime::now();
 
@@ -243,15 +252,12 @@ pub fn compose(s: &mut State) -> Shown {
         }
     }
 
-    // 5. Now playing: title (up to two lines), then artist.
+    // 5. Now playing: title (up to two lines), then artist in what is left.
+    // Play/pause is an icon beside the weather (Shown.media), not a line.
     if let Some(media) = &s.media {
         let mut lines = wrap(&media.title, 2);
-        if lines.len() < 2 {
-            lines.push(media.artist.clone());
-            lines.push(if media.playing { "Playing".into() } else { "Paused".into() });
-        } else {
-            lines.push(media.artist.clone());
-        }
+        let left = 3 - lines.len();
+        lines.extend(wrap(&media.artist, left));
         let what = match (media.artist.is_empty(), media.title.is_empty()) {
             (false, false) => format!("{} - {}", media.artist, media.title),
             (true, _) => media.title.clone(),
@@ -275,7 +281,12 @@ pub fn compose(s: &mut State) -> Shown {
 }
 
 fn send_status(shown: &Shown, sender: &broadcast::Sender<Vec<u8>>) {
-    let mut data = vec![DataType::Status as u8, shown.alert as u8];
+    let flags = shown.alert as u8 | match shown.media {
+        Some(true) => 0b010,
+        Some(false) => 0b100,
+        None => 0,
+    };
+    let mut data = vec![DataType::Status as u8, flags];
     for line in &shown.lines {
         let mut bytes = line.as_bytes().to_vec();
         bytes.resize(LINE_CHARS, 0);
@@ -317,7 +328,7 @@ impl Provider for StatusProvider {
                     s.line = out.readable.clone();
                     out
                 });
-                let changed = last.as_ref().map(|l| (l.alert, &l.lines)) != Some((next.alert, &next.lines));
+                let changed = last.as_ref().map(|l| (l.alert, l.media, &l.lines)) != Some((next.alert, next.media, &next.lines));
                 if changed || sent_at.elapsed() >= Duration::from_secs(30) {
                     if changed {
                         tracing::info!("Display: {}", next.readable);

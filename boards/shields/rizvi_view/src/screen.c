@@ -8,16 +8,17 @@
  *   2   connection icon, five Bluetooth profile dots
  *   15  battery: L and R, percentage and a thin bar each
  *   35  layer name in a rounded block, with layer pips; inverted = Caps Lock
- *   74  status line from the companion app, 3 lines x 10 characters
- *   109 speaker icon (slash when muted) and volume bar
- *   120 weather icon and temperature
+ *   74  play/pause icon on the left, weather icon and temperature right
+ *   96  status line from the companion app, 3 lines x 10 characters
+ *   131 speaker icon (x when muted) and volume bar
  *   142 modifiers in home-row order: Win, Alt, Shift, Ctrl
  *
  * Companion app data (raw HID, 32-byte reports, first byte = type):
  *   0xAB volume  [AB, percent, muted]
  *   0xAF weather [AF, temperature (int8), condition (see enum wx)]
  *   0xB0 status  [B0, flags, line1[10], line2[10], line3[10]]
- *                flags bit 0: show line 1 inverted (an alert)
+ *                flags: bit 0 line 1 inverted (an alert), bit 1 playing,
+ *                bit 2 paused
  * Host data is hidden again 65 s after the last report.
  */
 
@@ -84,6 +85,11 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define HOST_TIMEOUT K_SECONDS(65)
 #define CAPS_LOCK_BIT BIT(1)
 
+/* Status report flags (byte 1 of 0xB0). */
+#define STATUS_ALERT BIT(0)   /* line 1 inverted */
+#define STATUS_PLAYING BIT(1) /* play icon beside the weather */
+#define STATUS_PAUSED BIT(2)  /* pause icon beside the weather */
+
 LV_FONT_DECLARE(pixel_operator_mono_12);
 #define SMALL (&pixel_operator_mono_12) /* 1 bpp, 6 px per character */
 
@@ -142,6 +148,12 @@ static const char *const ICON_SPEAKER[] = {
     "...#", "..##", "####", "####", "####", "..##", "...#",
 };
 static const char *const ICON_X[] = {"#.#", ".#.", "#.#"};
+static const char *const ICON_PLAY[] = {
+    "#....", "##...", "###..", "####.", "#####", "####.", "###..", "##...", "#....",
+};
+static const char *const ICON_PAUSE[] = {
+    "##.##", "##.##", "##.##", "##.##", "##.##", "##.##", "##.##", "##.##", "##.##",
+};
 static const char *const ICON_DEGREE[] = {".#.", "#.#", ".#."};
 static const char *const ICON_SUN[] = {
     "....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#",
@@ -201,6 +213,9 @@ static void text(lv_obj_t *c, int x, int y, int w, const lv_font_t *font, lv_col
     d.color = col;
     d.font = font;
     d.align = align;
+    /* Every text here is one line: never wrap. LVGL wrapped "NUMBER" even
+     * though its measured width fit, dropping the R to a second line. */
+    d.flag = LV_TEXT_FLAG_EXPAND;
     lv_canvas_draw_text(c, x, y, w, &d, s);
 }
 
@@ -291,8 +306,8 @@ static void draw_layer(lv_obj_t *c, const struct state *s) {
 
 static void draw_status(lv_obj_t *c, const struct state *s) {
     for (int i = 0; i < 3; i++) {
-        int y = 74 + i * 11;
-        if (i == 0 && (s->status_flags & BIT(0)) && s->status[0][0]) {
+        int y = 96 + i * 11;
+        if (i == 0 && (s->status_flags & STATUS_ALERT) && s->status[0][0]) {
             fill(c, X0, y - 1, CW, 11, FG, 2);
             text(c, X0 + 1, y, CW - 1, SMALL, BG, LV_TEXT_ALIGN_LEFT, s->status[0]);
         } else {
@@ -302,31 +317,38 @@ static void draw_status(lv_obj_t *c, const struct state *s) {
 }
 
 static void draw_volume(lv_obj_t *c, const struct state *s) {
-    ICON(c, X0, 109, ICON_SPEAKER, FG);
+    ICON(c, X0, 131, ICON_SPEAKER, FG);
     if (s->muted) {
-        ICON(c, X0 + 5, 111, ICON_X, FG);
+        ICON(c, X0 + 5, 133, ICON_X, FG);
     }
-    bar(c, X0 + 10, 111, CW - 10, 3, s->volume, FG);
+    bar(c, X0 + 10, 133, CW - 10, 3, s->volume, FG);
 }
 
-static void draw_weather(lv_obj_t *c, const struct state *s) {
-    int x = X0;
+/* Row under the layer block: play/pause on the left, weather on the right. */
+static void draw_media_weather(lv_obj_t *c, const struct state *s) {
+    if (s->status_flags & STATUS_PLAYING) {
+        ICON(c, X0, 79, ICON_PLAY, FG);
+    } else if (s->status_flags & STATUS_PAUSED) {
+        ICON(c, X0, 79, ICON_PAUSE, FG);
+    }
+    if (!s->temp_known) {
+        return;
+    }
+
+    const char *const *art = NULL;
+    int art_h = 0, art_y = 79;
     switch (s->weather) {
     case WX_SUN:
-        ICON(c, x, 122, ICON_SUN, FG);
-        x += icon_w(ICON_SUN) + 4;
+        art = ICON_SUN, art_h = ARRAY_SIZE(ICON_SUN);
         break;
     case WX_CLOUD:
-        ICON(c, x, 124, ICON_CLOUD, FG);
-        x += icon_w(ICON_CLOUD) + 4;
+        art = ICON_CLOUD, art_h = ARRAY_SIZE(ICON_CLOUD), art_y = 81;
         break;
     case WX_RAIN:
-        ICON(c, x, 122, ICON_RAIN, FG);
-        x += icon_w(ICON_RAIN) + 4;
+        art = ICON_RAIN, art_h = ARRAY_SIZE(ICON_RAIN);
         break;
     case WX_SNOW:
-        ICON(c, x, 122, ICON_SNOW, FG);
-        x += icon_w(ICON_SNOW) + 4;
+        art = ICON_SNOW, art_h = ARRAY_SIZE(ICON_SNOW);
         break;
     default:
         break;
@@ -334,10 +356,19 @@ static void draw_weather(lv_obj_t *c, const struct state *s) {
 
     char t[6];
     snprintf(t, sizeof(t), "%d", s->temp);
-    text(c, x, 120, X1 - x, &lv_font_montserrat_16, FG, LV_TEXT_ALIGN_LEFT, t);
-    x += text_w(&lv_font_montserrat_16, t) + 1;
-    ICON(c, x, 122, ICON_DEGREE, FG);
-    text(c, x + 4, 123, X1 - x - 4, SMALL, FG, LV_TEXT_ALIGN_LEFT, "C");
+    const lv_font_t *big = &lv_font_montserrat_16;
+    int art_w = art ? icon_w(art) + 4 : 0;
+    int total = art_w + text_w(big, t) + 1 + 3 + 1 + 6; /* icon, digits, °, C */
+    int x = X1 - total;
+
+    if (art) {
+        icon(c, x, art_y, art, art_h, FG);
+        x += art_w;
+    }
+    text(c, x, 75, X1 - x, big, FG, LV_TEXT_ALIGN_LEFT, t);
+    x += text_w(big, t) + 1;
+    ICON(c, x, 78, ICON_DEGREE, FG);
+    text(c, x + 4, 79, X1 - x - 4, SMALL, FG, LV_TEXT_ALIGN_LEFT, "C");
 }
 
 static void draw_mods(lv_obj_t *c, const struct state *s) {
@@ -387,12 +418,10 @@ static void draw(void) {
     draw_layer(canvas, &s);
     dots_h(canvas, X0, 70, CW, 2, FG);
     if (s.host) {
+        draw_media_weather(canvas, &s);
         draw_status(canvas, &s);
         if (s.vol_known) {
             draw_volume(canvas, &s);
-        }
-        if (s.temp_known) {
-            draw_weather(canvas, &s);
         }
     }
     draw_mods(canvas, &s);

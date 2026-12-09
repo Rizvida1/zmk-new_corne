@@ -13,9 +13,9 @@ and rotated. Rows from the top (y in portrait pixels):
 | 2   | Bluetooth or USB icon; five profile dots (big = active; ring = searching) |
 | 15  | Battery: `L 82%` and `R 64%`, each with a thin bar                       |
 | 35  | Layer name and one pip per layer. The block turns solid while Caps Lock is on |
-| 74  | Status line from the companion app: 3 lines of 10 characters            |
-| 109 | Speaker (with an x when muted) and volume bar                           |
-| 120 | Weather icon and temperature                                            |
+| 74  | Play or pause icon on the left; weather icon and temperature on the right |
+| 96  | Status line from the companion app: 3 lines of 10 characters. Songs: title, then artist |
+| 131 | Speaker (with an x when muted) and volume bar                           |
 | 143 | Modifiers in home-row order: Win, Alt, Shift, Ctrl (A S D F); a held one is a solid box |
 
 The status, volume and weather rows only show while zmk-hid-host is
@@ -40,7 +40,8 @@ running. They clear 65 s after the last report.
 | `0xB0` | flags, line 1, line 2, line 3 (10 bytes each) | `status.rs`                |
 
 The weather condition codes are 0 none, 1 sun, 2 cloud, 3 rain and 4 snow.
-Flag bit 0 draws line 1 inverted, for alerts such as MIC MUTED. Other
+Flag bit 0 draws line 1 inverted, for alerts such as MIC MUTED. Bit 1 shows
+the play icon and bit 2 the pause icon. Other
 types, such as time, only keep the connection alive.
 
 ## Credits
