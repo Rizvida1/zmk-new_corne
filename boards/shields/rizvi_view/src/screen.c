@@ -290,7 +290,8 @@ static void draw_battery(lv_obj_t *c, const struct state *s) {
          * guess from, so it always shows a percentage. */
         bool charging = i == 0 && s->charging;
         if (charging) {
-            ICON(c, x + colw - icon_w(ICON_BOLT), 15, ICON_BOLT, FG);
+            /* In the middle of the column, clear of the R label beside it. */
+            ICON(c, x + (colw - icon_w(ICON_BOLT)) / 2 + 2, 15, ICON_BOLT, FG);
             dots_h(c, x, 26, colw, 1, FG);
             continue;
         }
@@ -312,11 +313,20 @@ static void draw_layer(lv_obj_t *c, const struct state *s) {
         ink = BG;
     }
 
-    const lv_font_t *font = &lv_font_montserrat_16;
-    if (text_w(font, s->layer_name) > CW - 6) {
-        font = &lv_font_montserrat_14;
+    /* The largest size that fits with 2 px to spare on each side, so the
+     * Caps Lock block never clips it. NUMBER, for one, only fits at 12. */
+    static const lv_font_t *const sizes[] = {&lv_font_montserrat_16, &lv_font_montserrat_14,
+                                             &lv_font_montserrat_12};
+    const lv_font_t *font = sizes[ARRAY_SIZE(sizes) - 1];
+    for (int i = 0; i < ARRAY_SIZE(sizes); i++) {
+        if (text_w(sizes[i], s->layer_name) <= CW - 4) {
+            font = sizes[i];
+            break;
+        }
     }
-    text(c, X0, y + 3, CW, font, ink, LV_TEXT_ALIGN_CENTER, s->layer_name);
+    /* Smaller sizes move down to stay centred where size 16 sits. */
+    int ty = y + 3 + (sizes[0]->line_height - font->line_height) / 2;
+    text(c, X0, ty, CW, font, ink, LV_TEXT_ALIGN_CENTER, s->layer_name);
 
     /* One pip per layer: the active one solid, the others a hairline. */
     const int n = MIN(ZMK_KEYMAP_LAYERS_LEN, 6), pw = 8, gap = 3;

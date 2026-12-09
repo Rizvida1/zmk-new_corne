@@ -40,6 +40,7 @@ config RIZVI_VIEW_STATUS
     bool "Rizvi status screen"
     select LV_USE_CANVAS
     select LV_USE_IMG
+    select LV_FONT_MONTSERRAT_12
     select LV_FONT_MONTSERRAT_14
     select LV_FONT_MONTSERRAT_16
 
