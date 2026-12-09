@@ -2,6 +2,8 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
+    - name: rizvida1
+      url-base: https://github.com/Rizvida1
       # Additional modules containing boards/shields/custom code can be listed here as well.
       # See:
       # - https://zmk.dev/docs/features/modules
@@ -10,6 +12,10 @@ manifest:
   # (zephyr/module.yml). Upstream a741725193/zmk-new_corne has since moved
   # to a shield layout for newer ZMK and is no longer compatible.
   projects:
+    # Left screen: the glance shield.
+    - name: zmk-glance
+      remote: rizvida1
+      revision: main
     - name: zmk
       remote: zmkfirmware
       revision: v0.3.0
