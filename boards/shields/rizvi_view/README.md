@@ -51,7 +51,7 @@ Code: `src/art_screen.c`. Same portrait layout and theme as the left.
 - **Meeting hourglass.** 15 minutes before an Outlook meeting the picture
   dissolves into an hourglass. Its sand runs through the neck one grain at
   a time (548 in all), timed so the top is empty as the meeting starts. Then
-  it turns over and runs for the length of the meeting. Keys don't drop
+  it turns over and runs for the length of the meeting. While it runs, the top strip shows the time left as mm:ss (1h40 from 100 minutes up) in place of the battery percentage; the battery bar stays. Keys don't drop
   sand or wake Life meanwhile. The time comes from Glance's companion app
   (report `0xB2`; lead time: `countdownMinutes` in its settings). The left
   half passes it on over the split link (`CONFIG_GLANCE_RELAY_MEETING`) by

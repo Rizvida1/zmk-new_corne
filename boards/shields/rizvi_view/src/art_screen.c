@@ -7,7 +7,8 @@
  *
  *   2   link to the left half (filled halves = linked, hollow = not),
  *       Caps Lock box while it is on, battery percentage with a bolt while
- *       this half is on USB power
+ *       this half is on USB power; while the hourglass runs, the time left
+ *       (mm:ss, or 1h40 from 100 minutes up) instead of the percentage
  *   13  thin battery bar
  *   20  the picture, 68 x 140, one of 30 in a shuffled order; a new one every
  *       CONFIG_RIZVI_VIEW_ART_SECONDS
@@ -292,6 +293,9 @@ static void bar(lv_obj_t *c, int x, int y, int w, int h, int pct, lv_color_t col
 
 /* ── Status strip ──────────────────────────────────────────────── */
 
+/* Seconds left on the hourglass, rounded up; -1 when it is not showing. */
+static int32_t hg_shown = -1;
+
 static void draw_strip(const struct state *s) {
     lv_obj_t *c = strip;
     fill(c, 0, 0, STRIP_W, STRIP_H, BG, 0);
@@ -308,12 +312,16 @@ static void draw_strip(const struct state *s) {
         ICON(c, x + (w - icon_w(ICON_CAPS)) / 2, 2, ICON_CAPS, BG);
     }
 
-    char pct[6] = "--";
-    if (s->bat_known) {
+    char pct[16] = "--";
+    if (hg_shown >= 100 * 60) {
+        snprintf(pct, sizeof(pct), "%uh%02u", (unsigned)hg_shown / 3600, (unsigned)hg_shown / 60 % 60);
+    } else if (hg_shown >= 0) {
+        snprintf(pct, sizeof(pct), "%02u:%02u", (unsigned)hg_shown / 60, (unsigned)hg_shown % 60);
+    } else if (s->bat_known) {
         snprintf(pct, sizeof(pct), "%u%%", s->bat);
     }
     text(c, X0, 2, CW, SMALL, FG, LV_TEXT_ALIGN_RIGHT, pct);
-    if (s->vbus) {
+    if (s->vbus && hg_shown < 0) {
         ICON(c, X1 - text_w(SMALL, pct) - 3 - icon_w(ICON_BOLT), 3, ICON_BOLT, FG);
     }
     bar(c, X0, 13, CW, 2, s->bat_known ? s->bat : 0, FG);
@@ -586,6 +594,11 @@ static void load_hourglass(void) {
     }
 }
 
+/* Time left on the glass now, in ms (negative once it has run out). */
+static int64_t hg_left_ms(const struct state *s, int64_t now) {
+    return (int64_t)s->hg_left * 1000 - (now - s->hg_at);
+}
+
 /* Grains that should have gone through by now. */
 static int hg_target(const struct state *s, int64_t now) {
     int64_t total = (int64_t)MAX(s->hg_total, 1) * 1000;
@@ -727,6 +740,14 @@ static void tick_cb(struct k_work *work) {
         dirty = true;
     }
 
+    /* The countdown in the strip: redrawn when the second changes. */
+    int32_t secs = hg_on ? (int32_t)((MAX(hg_left_ms(&s, now), 0) + 999) / 1000) : -1;
+    if (secs != hg_shown) {
+        hg_shown = secs;
+        s.status_dirty = true;
+        dirty = true;
+    }
+
     if (hg_on) {
         /* Keys are ignored: the sand is a clock now. */
         int target = hg_target(&s, now);
@@ -800,6 +821,11 @@ static void tick_cb(struct k_work *work) {
         } else {
             /* Never sooner than a frame, should no grain wait at the neck. */
             wake = MAX(MIN(hg_next_at(&s), s.hg_at + HG_STALE_MS), now + FRAME_MS);
+        }
+        int64_t left = hg_left_ms(&s, now);
+        if (left > 0) {
+            /* When the countdown shows the next second. */
+            wake = MIN(wake, now + left - (int64_t)(hg_shown - 1) * 1000);
         }
     } else if (life_on) {
         wake = now + LIFE_FRAME_MS;
