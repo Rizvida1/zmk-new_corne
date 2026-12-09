@@ -2,8 +2,6 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
-    - name: gpeye
-      url-base: https://github.com/GPeye
       # Additional modules containing boards/shields/custom code can be listed here as well.
       # See:
       # - https://zmk.dev/docs/features/modules
@@ -12,9 +10,6 @@ manifest:
   # (zephyr/module.yml). Upstream a741725193/zmk-new_corne has since moved
   # to a shield layout for newer ZMK and is no longer compatible.
   projects:
-    - name: hammerbeam-slideshow
-      remote: gpeye
-      revision: main
     - name: zmk
       remote: zmkfirmware
       revision: v0.3.0

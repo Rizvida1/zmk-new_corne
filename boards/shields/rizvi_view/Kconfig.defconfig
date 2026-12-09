@@ -47,9 +47,17 @@ config RIZVI_VIEW_STATUS
 config RIZVI_VIEW_LIGHT
     bool "Light theme: dark ink on a light screen (default is dark)"
 
-# The display reads the host's Caps Lock light.
+config RIZVI_VIEW_ART_SECONDS
+    int "Right screen: seconds per picture"
+    default 30
+
+# Both screens show the host's Caps Lock light; the left half passes it on
+# to the right.
 config ZMK_HID_INDICATORS
-    default y if RIZVI_VIEW_STATUS && (!ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL)
+    default y if RIZVI_VIEW_STATUS
+
+config ZMK_SPLIT_PERIPHERAL_HID_INDICATORS
+    default y if RIZVI_VIEW_STATUS && ZMK_SPLIT
 
 # Data from the companion app (zmk-hid-host) over raw HID, USB and BLE.
 config RIZVI_VIEW_RAW_HID

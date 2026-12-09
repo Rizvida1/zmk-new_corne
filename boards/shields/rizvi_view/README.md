@@ -1,7 +1,10 @@
-# rizvi_view: left half status screen
+# rizvi_view: the screens of both halves
 
-The left (central) nice!view's own status screen. It replaced the
-zmk-nice-oled module. `build.yaml` builds it as the `rizvi_view` shield.
+The nice!view screens of both halves. On the left (central) half it is
+the status screen, which replaced the zmk-nice-oled module. On the right
+it shows Hammerbeam's art under a status strip, which replaced
+hammerbeam-slideshow. `build.yaml` builds both halves with the
+`rizvi_view` shield.
 
 ## Layout
 
@@ -20,6 +23,26 @@ and rotated. Rows from the top (y in portrait pixels):
 
 The status, volume and weather rows only show while zmk-hid-host is
 running. They clear 65 s after the last report.
+
+## Right screen
+
+Code: `src/art_screen.c`. Same portrait layout and theme as the left.
+
+| y   | What                                                                    |
+| --- | ----------------------------------------------------------------------- |
+| 2   | Link to the left half (filled halves = linked, hollow = not), a Caps Lock box while it is on, battery % with a bolt while on USB power |
+| 13  | Battery bar                                                             |
+| 20  | The picture, 68 × 140                                                   |
+
+- 30 pictures, each once per round in a shuffled order, a new one every
+  `CONFIG_RIZVI_VIEW_ART_SECONDS` (default 30).
+- While you type, the new picture dissolves in over 8 frames through a
+  4 × 4 ordered dither. While the keyboard is idle it cuts straight over,
+  which costs one redraw instead of eight.
+- The right half has no USB stack. "On USB power" comes from the
+  nRF52840's VBUS detector, read every 5 s.
+- The left half passes the Caps Lock light on to the right
+  (`ZMK_SPLIT_PERIPHERAL_HID_INDICATORS`, on by default here).
 
 ## Changing it
 
@@ -46,6 +69,11 @@ the play icon and bit 2 the pause icon. Other
 types, such as time, only keep the connection alive.
 
 ## Credits
+
+`src/art.c` holds Hammerbeam's 1-bit art, taken from
+[GPeye/hammerbeam-slideshow](https://github.com/GPeye/hammerbeam-slideshow)
+(MIT, © 2024 GPeye), which uses it with the artist's consent. Every
+picture keeps his signature.
 
 `src/raw_hid/` and `include/raw_hid/` are copied from
 [mctechnology17/zmk-nice-oled](https://github.com/mctechnology17/zmk-nice-oled)

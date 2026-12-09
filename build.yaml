@@ -4,7 +4,7 @@ include:
   #    shield: rizvi_view
   #    #snippet: zmk-usb-logging    # Uncomment to log over USB.
   - board: eyelash_corne_right
-    shield: nice_view_custom
+    shield: rizvi_view
     #snippet: zmk-usb-logging
   - board: eyelash_corne_left
     shield: rizvi_view
