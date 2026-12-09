@@ -26,6 +26,15 @@
  * Changes of picture dissolve in through a 4 x 4 ordered dither while you
  * are typing, and cut straight over while you are not.
  *
+ * Meeting hourglass: the companion app (zmk-glance host) knows your Outlook
+ * meetings; the left half passes the countdown on to the behavior
+ * "hourglass" below. In the last 15 minutes before a meeting the picture
+ * dissolves into an hourglass whose sand runs through the neck one grain at
+ * a time, timed so the top is empty when the meeting starts. Then it fills
+ * again and runs for the length of the meeting. The keys pause sand and Life
+ * meanwhile. With no word from the left half for 90 s it goes back to the
+ * pictures.
+ *
  * Drawing: the panel is landscape 160 x 68; portrait (x, y) is landscape
  * (159 - y, x). The picture and the sand are written straight into the
  * canvas buffer; only the status strip is drawn with LVGL, on a small
@@ -50,6 +59,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #include <lvgl.h>
 
+#include <drivers/behavior.h>
+#include <zmk/behavior.h>
 #include <zmk/display.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
@@ -108,6 +119,15 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define RIGHT_HALF_MIN_X 700 /* physical layout x (1/100 key) of this half */
 #define PENDING_MAX 16
 
+/* Hourglass, in sand cells: grains wait at the neck in this row until let
+ * through; the top starts filled from the neck up to HG_FILL_TOP. */
+#define HG_GATE_ROW (ROWS / 2 - 1) /* 34 */
+#define HG_FILL_TOP 8
+#define HG_STALE_MS 90000 /* no update for this long: back to the pictures */
+#define HG_CATCH_UP 40    /* this far behind (asleep, restarted): jump ahead */
+#define HG_COUNTDOWN 1    /* phases, from the left half */
+#define HG_MEETING 2
+
 LV_FONT_DECLARE(pixel_operator_mono_12);
 #define SMALL (&pixel_operator_mono_12) /* 1 bpp, 6 px per character */
 
@@ -125,6 +145,13 @@ struct state {
     uint8_t pending_n;
     int64_t last_key; /* uptime, ms */
     bool life_armed;  /* a key since the last Life */
+    /* Meeting countdown from the left half: phase 0 = none, then which
+     * meeting (tag), the glass's full time and the time left, in seconds,
+     * as of hg_at (uptime, ms). */
+    uint8_t hg_phase, hg_tag;
+    uint16_t hg_total;
+    uint32_t hg_left;
+    int64_t hg_at;
 };
 
 static struct state st;
@@ -157,6 +184,13 @@ static bool life_on;
 static int64_t life_until;
 static uint32_t life_hash[4];
 static uint8_t life_linger;
+
+/* Hourglass: wall = outside the glass (always 0 for the pictures). */
+static uint8_t wall[ROWS][COLS];
+static bool hg_on;
+static uint8_t hg_phase, hg_tag;
+static int hg_grains;   /* sand in a full glass */
+static int hg_released; /* grains let through the neck so far */
 
 static uint8_t deck[ART_COUNT];
 static uint8_t deck_pos = ART_COUNT; /* empty: shuffle before the first picture */
@@ -371,6 +405,8 @@ static int key_column(uint32_t position) {
     return position % COLS;
 }
 
+static bool free_cell(int cy, int cx) { return !sand[cy][cx] && !wall[cy][cx]; }
+
 static void drop_grain(int col) {
     /* A column either side at random, so a key's grains spread a little. */
     col = CLAMP(col + (int)(rnd() % 3) - 1, 0, COLS - 1);
@@ -388,10 +424,10 @@ static bool sand_step(void) {
     for (int cy = ROWS - 2; cy >= 0; cy--) {
         for (int i = 0; i < COLS; i++) {
             int cx = ltr ? i : COLS - 1 - i;
-            if (!sand[cy][cx]) {
-                continue;
+            if (!sand[cy][cx] || (hg_on && cy == HG_GATE_ROW)) {
+                continue; /* in the hourglass, held at the neck until let through */
             }
-            if (!sand[cy + 1][cx]) {
+            if (free_cell(cy + 1, cx)) {
                 sand[cy][cx] = 0;
                 sand[cy + 1][cx] = 1;
                 moved = true;
@@ -400,7 +436,8 @@ static bool sand_step(void) {
             int d = (rnd() & 1) ? 1 : -1;
             for (int k = 0; k < 2; k++, d = -d) {
                 int nx = cx + d;
-                if (nx >= 0 && nx < COLS && !sand[cy + 1][nx] && !sand[cy][nx]) {
+                /* The side may be glass: grains slide along a sloping wall. */
+                if (nx >= 0 && nx < COLS && free_cell(cy + 1, nx) && !sand[cy][nx]) {
                     sand[cy][cx] = 0;
                     sand[cy + 1][nx] = 1;
                     moved = true;
@@ -472,6 +509,171 @@ static bool life_step(void) {
     return life_linger < LIFE_LINGER;
 }
 
+/* ── Meeting hourglass ─────────────────────────────────────────── */
+
+/* Half the width of the inside of the glass at sand row cy, in cells
+ * (0 = none). Mirrored about the neck; the slopes are 45 degrees so sand
+ * slides down them. */
+static int hg_width(int cy) {
+    if (cy > HG_GATE_ROW) {
+        cy = ROWS - 1 - cy;
+    }
+    if (cy < 3) {
+        return 0;
+    }
+    if (cy <= 4) {
+        return 9 + cy; /* rounded shoulders */
+    }
+    if (cy <= 20) {
+        return 14;
+    }
+    return MAX(HG_GATE_ROW - cy, 1);
+}
+
+static bool in_glass(int cx, int cy) {
+    int w = hg_width(cy);
+    return w && cx >= COLS / 2 - w && cx < COLS / 2 + w;
+}
+
+/* The order to fill a row in: from the middle out. */
+static int middle_out(int i) { return (i & 1) ? COLS / 2 + i / 2 : COLS / 2 - 1 - i / 2; }
+
+/* Fills the top from the neck up and the bottom from the floor up. */
+static void hg_fill(int top, int bottom) {
+    memset(sand, 0, sizeof(sand));
+    for (int cy = HG_GATE_ROW; cy >= 0 && top > 0; cy--) {
+        for (int i = 0; i < COLS && top > 0; i++) {
+            if (in_glass(middle_out(i), cy)) {
+                sand[cy][middle_out(i)] = 1;
+                top--;
+            }
+        }
+    }
+    for (int cy = ROWS - 1; cy > HG_GATE_ROW && bottom > 0; cy--) {
+        for (int i = 0; i < COLS && bottom > 0; i++) {
+            if (in_glass(middle_out(i), cy)) {
+                sand[cy][middle_out(i)] = 1;
+                bottom--;
+            }
+        }
+    }
+    sand_moving = true;
+}
+
+/* The glass, its frame and the empty inside, as the picture layer. */
+static void load_hourglass(void) {
+    const uint8_t bg = DARK_THEME ? 1 : 0, ink = !bg; /* 1 = panel black */
+    for (int py = 0; py < ART_W; py++) {     /* portrait, top to bottom */
+        for (int px = 0; px < ART_H; px++) { /* portrait, left to right */
+            bool on;
+            if (py < 4 || py >= ART_W - 4) {
+                /* End caps, corners rounded. */
+                bool corner = (px == 2 || px == ART_H - 3) && (py % (ART_W - 4) == 0 ||
+                                                               py % (ART_W - 4) == 3);
+                on = px >= 2 && px < ART_H - 2 && !corner;
+            } else if (px < 3 || px >= ART_H - 3) {
+                on = px >= 1 && px < ART_H - 1; /* posts */
+            } else if (in_glass(px / 2, py / 2)) {
+                on = false;
+            } else {
+                /* Glass: a pixel outside touching the inside. */
+                on = in_glass((px - 1) / 2, py / 2) || in_glass((px + 1) / 2, py / 2) ||
+                     (py > 0 && in_glass(px / 2, (py - 1) / 2)) ||
+                     (py < ART_W - 1 && in_glass(px / 2, (py + 1) / 2));
+            }
+            base[px][ART_W - 1 - py] = on ? ink : bg;
+        }
+    }
+}
+
+/* Grains that should have gone through by now. */
+static int hg_target(const struct state *s, int64_t now) {
+    int64_t total = (int64_t)MAX(s->hg_total, 1) * 1000;
+    int64_t left = (int64_t)s->hg_left * 1000 - (now - s->hg_at);
+    return (int)(hg_grains * (total - CLAMP(left, 0, total)) / total);
+}
+
+/* When the next grain is due, as uptime. */
+static int64_t hg_next_at(const struct state *s) {
+    int64_t total = (int64_t)MAX(s->hg_total, 1) * 1000;
+    int64_t full_at = s->hg_at + (int64_t)s->hg_left * 1000 - total; /* top full */
+    return full_at + total * (hg_released + 1) / hg_grains;
+}
+
+/* Lets one grain through the neck, if one is waiting there. */
+static bool hg_release(void) {
+    for (int k = 0; k < 2; k++) {
+        int cx = COLS / 2 - 1 + ((hg_released + k) & 1);
+        if (sand[HG_GATE_ROW][cx] && free_cell(HG_GATE_ROW + 1, cx)) {
+            sand[HG_GATE_ROW][cx] = 0;
+            sand[HG_GATE_ROW + 1][cx] = 1;
+            sand_moving = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void start_hourglass(const struct state *s, int64_t now) {
+    life_on = false;
+    begin_change(true);
+    load_hourglass();
+    for (int cy = 0; cy < ROWS; cy++) {
+        for (int cx = 0; cx < COLS; cx++) {
+            wall[cy][cx] = !in_glass(cx, cy);
+        }
+    }
+    hg_on = true;
+    hg_phase = s->hg_phase;
+    hg_tag = s->hg_tag;
+    hg_released = hg_target(s, now);
+    hg_fill(hg_grains - hg_released, hg_released);
+}
+
+static void end_hourglass(int64_t now) {
+    hg_on = false;
+    memset(wall, 0, sizeof(wall));
+    memset(sand, 0, sizeof(sand));
+    sand_moving = false;
+    show_next_picture(true, now);
+}
+
+/* Called through the split link by the left half (Glance, with
+ * CONFIG_GLANCE_RELAY_MEETING): param1 = phase << 24 | tag << 16 | full
+ * time (s), param2 = time left (s). */
+#define DT_DRV_COMPAT zmk_behavior_rizvi_hourglass
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+
+static void kick(void);
+
+static int hourglass_pressed(struct zmk_behavior_binding *binding,
+                             struct zmk_behavior_binding_event event) {
+    uint32_t p1 = binding->param1;
+    int64_t now = k_uptime_get();
+    LOCKED(st.hg_phase = p1 >> 24; st.hg_tag = (p1 >> 16) & 0xFF; st.hg_total = p1 & 0xFFFF;
+           st.hg_left = binding->param2; st.hg_at = now);
+    kick();
+    return ZMK_BEHAVIOR_OPAQUE;
+}
+
+static int hourglass_released(struct zmk_behavior_binding *binding,
+                              struct zmk_behavior_binding_event event) {
+    return ZMK_BEHAVIOR_OPAQUE;
+}
+
+static const struct behavior_driver_api hourglass_api = {
+    .binding_pressed = hourglass_pressed,
+    .binding_released = hourglass_released,
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .get_parameter_metadata = zmk_behavior_get_empty_param_metadata,
+#endif
+};
+
+BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL,
+                        CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &hourglass_api);
+
+#endif /* DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) */
+
 /* ── Frame ─────────────────────────────────────────────────────── */
 
 static void render(void) {
@@ -516,15 +718,46 @@ static void tick_cb(struct k_work *work) {
     bool dirty = s.status_dirty;
     bool quiet = now - s.last_key >= QUIET_MS;
 
-    if (s.pending_n && life_on) {
-        end_life(now); /* a key wakes the picture */
+    bool hg_want = s.hg_phase && now - s.hg_at < HG_STALE_MS;
+    if (hg_want && (!hg_on || s.hg_phase != hg_phase || s.hg_tag != hg_tag)) {
+        start_hourglass(&s, now); /* also turns it over when the meeting starts */
+        dirty = true;
+    } else if (!hg_want && hg_on) {
+        end_hourglass(now);
         dirty = true;
     }
-    for (int i = 0; i < s.pending_n; i++) {
-        drop_grain(pending[i]);
+
+    if (hg_on) {
+        /* Keys are ignored: the sand is a clock now. */
+        int target = hg_target(&s, now);
+        if (target - hg_released > HG_CATCH_UP) {
+            hg_released = target;
+            hg_fill(hg_grains - target, target);
+        } else if (target > hg_released && hg_release()) {
+            hg_released++;
+        }
+        if (fade < FADE_STEPS) {
+            fade++;
+            dirty = true;
+        }
+        if (sand_moving) {
+            sand_moving = sand_step();
+            sand_moving |= sand_step();
+            dirty = true;
+        }
+    } else {
+        if (s.pending_n && life_on) {
+            end_life(now); /* a key wakes the picture */
+            dirty = true;
+        }
+        for (int i = 0; i < s.pending_n; i++) {
+            drop_grain(pending[i]);
+        }
     }
 
-    if (life_on) {
+    if (hg_on) {
+        /* Done above. */
+    } else if (life_on) {
         if (!life_step() || now >= life_until) {
             end_life(now);
         } else {
@@ -545,7 +778,7 @@ static void tick_cb(struct k_work *work) {
             show_next_picture(!quiet, now);
             dirty = true;
         }
-        if (s.life_armed && quiet) {
+        if (s.life_armed && quiet && fade >= FADE_STEPS) {
             LOCKED(st.life_armed = false);
             start_life(now);
             dirty = true;
@@ -561,7 +794,14 @@ static void tick_cb(struct k_work *work) {
     }
 
     int64_t wake;
-    if (life_on) {
+    if (hg_on) {
+        if (fade < FADE_STEPS || sand_moving) {
+            wake = now + FRAME_MS;
+        } else {
+            /* Never sooner than a frame, should no grain wait at the neck. */
+            wake = MAX(MIN(hg_next_at(&s), s.hg_at + HG_STALE_MS), now + FRAME_MS);
+        }
+    } else if (life_on) {
         wake = now + LIFE_FRAME_MS;
     } else if (fade < FADE_STEPS || sand_moving) {
         wake = now + FRAME_MS;
@@ -688,6 +928,9 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_add_flag(strip, LV_OBJ_FLAG_HIDDEN);
 
     rng ^= sys_rand32_get() | 1;
+    for (int cy = HG_FILL_TOP; cy <= HG_GATE_ROW; cy++) {
+        hg_grains += 2 * hg_width(cy);
+    }
     read_layout();
 
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)

@@ -1,0 +1,7 @@
+# Meeting hourglass on the right half's screen (boards/shields/rizvi_view).
+# The left half calls it over the split link; it is never bound to a key.
+description: Meeting countdown for the rizvi_view right screen
+
+compatible: "zmk,behavior-rizvi-hourglass"
+
+include: zero_param.yaml

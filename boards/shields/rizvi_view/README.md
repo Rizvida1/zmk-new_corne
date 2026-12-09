@@ -48,6 +48,16 @@ Code: `src/art_screen.c`. Same portrait layout and theme as the left.
   sand, becomes a cell, at 8 generations a second. It stops when it dies
   out, settles into a loop, or after a minute, and the next picture
   dissolves in. A key stops it at once. It runs once per pause in typing.
+- **Meeting hourglass.** 15 minutes before an Outlook meeting the picture
+  dissolves into an hourglass. Its sand runs through the neck one grain at
+  a time (548 in all), timed so the top is empty as the meeting starts. Then
+  it turns over and runs for the length of the meeting. Keys don't drop
+  sand or wake Life meanwhile. The time comes from Glance's companion app
+  (report `0xB2`; lead time: `countdownMinutes` in its settings). The left
+  half passes it on over the split link (`CONFIG_GLANCE_RELAY_MEETING`) by
+  calling the behavior `hourglass` (node in `rizvi_view.overlay`, binding
+  in `dts/bindings/`). With no update for 90 s, for example when the app is
+  closed, the pictures come back.
 - The picture and sand are written straight into the landscape canvas;
   only the status strip is drawn with LVGL and copied in turned, so a
   frame costs no full-screen rotation.

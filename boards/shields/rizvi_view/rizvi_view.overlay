@@ -19,3 +19,15 @@
         zephyr,display = &nice_view;
     };
 };
+
+/* Meeting countdown, called by the left half (see src/art_screen.c). Its
+ * node name is the name the left half calls it by:
+ * CONFIG_GLANCE_RELAY_MEETING_BEHAVIOR. */
+/ {
+    behaviors {
+        hourglass: hourglass {
+            compatible = "zmk,behavior-rizvi-hourglass";
+            #binding-cells = <0>;
+        };
+    };
+};
